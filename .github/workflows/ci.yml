@@ -40,7 +40,9 @@ jobs:
         run: uv run ruff check . && uv run ruff format --check .
       - name: Mypy (strict)
         run: uv run mypy
-      - name: Pytest
+      - name: Pytest (overall coverage >= 90%)
         run: uv run pytest
+      - name: Domain coverage >= 90%
+        run: uv run coverage report --include="src/horalista/dominio/*" --fail-under=90
       - name: Migrations match models
         run: uv run alembic upgrade head && uv run alembic check

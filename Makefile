@@ -8,8 +8,8 @@ dev: ## Start everything (db + api) with demo data
 db: ## Start only Postgres
 	docker compose up -d db
 
-test: ## Run backend tests with coverage
-	cd $(API) && uv run pytest
+test: ## Run backend tests with coverage (overall and domain >= 90%)
+	cd $(API) && uv run pytest && uv run coverage report --include="src/horalista/dominio/*" --fail-under=90
 
 lint: ## Lint, format check and type check
 	cd $(API) && uv run ruff check . && uv run ruff format --check . && uv run mypy

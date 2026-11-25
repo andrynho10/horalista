@@ -50,3 +50,12 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 addopts = "--cov=horalista --cov-report=term-missing"
+
+[tool.coverage.run]
+# SQLAlchemy's async layer runs ORM code inside greenlets; without this, coverage misses it.
+concurrency = ["thread", "greenlet"]
+source = ["horalista"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
