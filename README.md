@@ -35,8 +35,8 @@ uv run uvicorn horalista.main:app --reload
 uv run pytest
 ```
 
-`make dev | test | lint | seed` wrap these commands (Linux/macOS/CI; on Windows run the `uv`
-commands directly).
+`make dev | test | lint | seed` wrap these commands. On Windows, install GNU make with
+`winget install ezwinports.make` (or run the `uv` commands directly).
 
 ## License
 
