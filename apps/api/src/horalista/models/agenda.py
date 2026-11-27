@@ -36,7 +36,7 @@ class Cliente(CreatedAtMixin, Base):
     )
     nombre: Mapped[str] = mapped_column(String(120))
     telefono: Mapped[str] = mapped_column(String(20))
-
+    email: Mapped[str | None] = mapped_column(String(254))
     negocio: Mapped[Negocio] = relationship()
 
 
