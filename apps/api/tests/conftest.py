@@ -15,34 +15,21 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from horalista.config import get_settings
-from horalista.db import get_session
+from horalista.db import crear_base_si_falta, get_session
 from horalista.main import app
 
 API_DIR = Path(__file__).resolve().parents[1]
 TEST_DB_URL = get_settings().test_database_url
 
 
-async def _create_database_if_missing(url: str) -> None:
-    target = make_url(url)
-    admin = create_async_engine(target.set(database="postgres"), isolation_level="AUTOCOMMIT")
-    async with admin.connect() as conn:
-        exists = await conn.scalar(
-            text("SELECT 1 FROM pg_database WHERE datname = :name"), {"name": target.database}
-        )
-        if not exists:
-            await conn.execute(text(f'CREATE DATABASE "{target.database}"'))
-    await admin.dispose()
-
-
 @pytest.fixture(scope="session", autouse=True)
 def migrated_database() -> None:
     """Sync fixture on purpose: Alembic's env.py starts its own event loop."""
-    asyncio.run(_create_database_if_missing(TEST_DB_URL))
+    asyncio.run(crear_base_si_falta(TEST_DB_URL))
     config = Config(str(API_DIR / "alembic.ini"))
     config.attributes["database_url"] = TEST_DB_URL
     command.downgrade(config, "base")  # start from scratch every run

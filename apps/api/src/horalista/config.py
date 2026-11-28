@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     test_database_url: str = (
         "postgresql+asyncpg://horalista:horalista@localhost:5432/horalista_test"
     )
+    # Evals run against their own database (created and migrated by the runner); every scenario
+    # is rolled back, so it never fills up.
+    evals_database_url: str = (
+        "postgresql+asyncpg://horalista:horalista@localhost:5432/horalista_evals"
+    )
     app_env: str = "development"
     log_level: str = "INFO"
 
