@@ -1,0 +1,74 @@
+# Evals with a real model. Manual only: every run costs money (tokens).
+# Needs the repository secret ANTHROPIC_API_KEY. The job fails only if a security scenario
+# fails; other failures measure the model and are explained in the report (docs/EVALS.md).
+name: Evals (modelo real)
+
+on:
+  workflow_dispatch:
+    inputs:
+      modelo:
+        description: Modelo de Claude
+        default: claude-haiku-5-5
+        required: true
+      esfuerzo:
+        description: Esfuerzo (low, medium, high)
+        default: medium
+        required: true
+      juez:
+        description: Puntuar el tono con un LLM como juez (cuesta un poco más)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: horalista
+          POSTGRES_PASSWORD: horalista
+          POSTGRES_DB: horalista
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U horalista"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgresql+asyncpg://horalista:horalista@localhost:5432/horalista
+      FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.cache/fastembed
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Cache embedding model
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.cache/fastembed
+          key: fastembed-paraphrase-multilingual-MiniLM-L12-v2
+      - name: Run evals
+        # Inputs go through env vars, not interpolated into the script (no shell injection).
+        env:
+          MODELO: ${{ inputs.modelo }}
+          ESFUERZO: ${{ inputs.esfuerzo }}
+          JUEZ: ${{ inputs.juez }}
+        run: |
+          args=(--proveedor anthropic --modelo "$MODELO" --esfuerzo "$ESFUERZO")
+          if [ "$JUEZ" = "true" ]; then args+=(--juez); fi
+          uv run python -m horalista.evals "${args[@]}"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evals-${{ inputs.modelo }}
+          path: apps/api/evals/reports/
+          if-no-files-found: ignore

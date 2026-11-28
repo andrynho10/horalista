@@ -23,5 +23,5 @@ migrate: ## Apply database migrations
 seed: migrate ## Reset demo businesses
 	cd $(API) && uv run python -m horalista.seed.run
 
-evals: ## Run AI evals (added in Phase 5)
-	@echo "Evals are added in Phase 5"
+evals: ## Run the eval scenarios (FakeProvider by default). Real model: make evals ARGS="--proveedor anthropic"
+	cd $(API) && uv run python -m horalista.evals $(ARGS)

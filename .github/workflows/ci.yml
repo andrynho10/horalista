@@ -54,3 +54,14 @@ jobs:
         run: uv run coverage report --include="src/horalista/dominio/*" --fail-under=90
       - name: Migrations match models
         run: uv run alembic upgrade head && uv run alembic check
+      # pytest already ran every scenario with the FakeProvider (tests/evals); this produces the
+      # report as an artifact. Fails on any failure with the fake (it must be 100%).
+      - name: Evals (FakeProvider)
+        run: uv run python -m horalista.evals
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evals-fake
+          path: apps/api/evals/reports/
+          if-no-files-found: ignore
