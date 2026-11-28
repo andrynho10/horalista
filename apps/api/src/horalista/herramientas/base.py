@@ -10,6 +10,7 @@ from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from horalista.agente.tipos import DefinicionHerramienta
+from horalista.conocimiento.embeddings import Embedder
 from horalista.dominio.errores import RequiereAprobacion
 from horalista.models import Conversacion, Negocio, Origen
 
@@ -45,6 +46,8 @@ class Contexto:
     turno_numero: int = 0
     # MCP: sensitive tools are only allowed to create proposals for a human.
     solo_propuestas_sensibles: bool = False
+    # FAQ search. None = Postgres full-text search instead of vectors.
+    embedder: Embedder | None = None
 
 
 def _a_utc(momento: datetime) -> datetime:

@@ -12,6 +12,7 @@ from horalista.agente.loop import ConfigAgente
 from horalista.agente.proveedores.base import LLMProvider
 from horalista.agente.proveedores.fabrica import crear_proveedor
 from horalista.config import get_settings
+from horalista.conocimiento.embeddings import Embedder, crear_embedder
 from horalista.db import SessionFactory
 from horalista.dominio.tiempo import ahora
 
@@ -30,6 +31,12 @@ def get_proveedor() -> LLMProvider:
     return crear_proveedor(get_settings())
 
 
+@lru_cache
+def get_embedder() -> Embedder | None:
+    # Cached: the local model is loaded once per process, not once per request.
+    return crear_embedder(get_settings())
+
+
 def get_reloj() -> Reloj:
     return ahora
 
@@ -40,4 +47,5 @@ def get_config_agente() -> ConfigAgente:
         max_pasos=settings.agente_max_pasos,
         timeout_s=settings.agente_timeout_s,
         turnos_historial=settings.agente_turnos_historial,
+        embedder=get_embedder(),
     )

@@ -26,6 +26,7 @@ from horalista.agente import prompt
 from horalista.agente.costos import costo_usd
 from horalista.agente.proveedores.base import LLMProvider
 from horalista.agente.tipos import ErrorProveedor, Mensaje, Uso
+from horalista.conocimiento.embeddings import Embedder
 from horalista.herramientas.base import Contexto, Herramienta
 from horalista.herramientas.catalogo import REGISTRO
 from horalista.herramientas.ejecutor import Ejecucion, ejecutar_herramienta
@@ -71,6 +72,7 @@ class ConfigAgente:
     max_pasos: int = 6
     timeout_s: float = 90.0  # total time budget for model calls in one turn
     turnos_historial: int = 10  # previous turns sent back to the model as context
+    embedder: Embedder | None = None  # FAQ search; None = full-text search
 
 
 @dataclass(frozen=True)
@@ -136,6 +138,7 @@ async def ejecutar_turno(
             origen=Origen.AGENTE,
             conversacion=conversacion,
             turno_numero=turno_db.numero,
+            embedder=config.embedder,
         )
         async for evento in _pasos(proveedor, ctx, historial, turno, turno_db, config, registro):
             yield evento

@@ -36,6 +36,10 @@ mismos datos.
 aprobación, dilo así: todavía no está confirmada.
 - Si una herramienta devuelve un error, léelo y corrige (otra hora, otro dato) antes de \
 responder.
+- Preguntas sobre políticas o el funcionamiento del negocio (cancelaciones, atrasos, pagos, \
+ubicación, estacionamiento, qué traer...): usa responder_faq. Responde solo con lo que \
+devuelva y cita la fuente entre paréntesis, ej. (Fuente: politicas.md > Formas de pago). Si \
+no devuelve fragmentos, di que no lo sabes. Precios y duraciones: siempre buscar_servicios.
 - Si no sabes algo del negocio, dilo con honestidad y ofrece derivar con una persona.
 - Usa escalar_a_humano si el cliente lo pide, si no puedes resolver su caso o si es un reclamo.
 - Solo atiendes temas de {negocio.nombre} y sus reservas. Si preguntan otra cosa, redirige \
