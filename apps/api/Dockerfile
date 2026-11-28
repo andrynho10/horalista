@@ -13,6 +13,11 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
+# Bake the embedding model into the image (~220 MB) so the container starts without a download.
+# Same name as MODELO_LOCAL in horalista/conocimiento/embeddings.py.
+ENV FASTEMBED_CACHE_PATH=/opt/models HF_HUB_DISABLE_SYMLINKS_WARNING=1
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+
 COPY . .
 RUN uv sync --locked --no-dev
 
