@@ -54,6 +54,10 @@ jobs:
         run: uv run coverage report --include="src/horalista/dominio/*" --fail-under=90
       - name: Migrations match models
         run: uv run alembic upgrade head && uv run alembic check
+      # The web app's TypeScript types come from this file: a changed endpoint must be
+      # regenerated and committed (uv run python -m horalista.openapi ../web/openapi.json).
+      - name: OpenAPI schema committed and current
+        run: uv run python -m horalista.openapi ../web/openapi.json && git diff --exit-code ../web/openapi.json
       # pytest already ran every scenario with the FakeProvider (tests/evals); this produces the
       # report as an artifact. Fails on any failure with the fake (it must be 100%).
       - name: Evals (FakeProvider)
@@ -65,3 +69,24 @@ jobs:
           name: evals-fake
           path: apps/api/evals/reports/
           if-no-files-found: ignore
+
+  web:
+    name: Web (types, lint, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - name: Types generated from the committed OpenAPI schema
+        run: npm run gen:api && git diff --exit-code src/lib/api-schema.ts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
