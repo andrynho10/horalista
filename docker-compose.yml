@@ -22,6 +22,15 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://horalista:horalista@db:5432/horalista
       APP_ENV: development
+      # Read from the root .env (Compose interpolates it). Default: offline demo mode.
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_EFFORT: ${LLM_EFFORT:-medium}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      # Ollama running on your machine, reached from inside the container.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
     # Migrate, (re)seed demo data, then serve. Seeding is idempotent.
     command: >
       sh -c "alembic upgrade head &&
