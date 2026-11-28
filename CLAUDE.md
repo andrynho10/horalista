@@ -153,6 +153,11 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
   evals desactiva los timestamps implícitos (las fechas quedan como texto para JSONB).
 - `Settings` usa `env_ignore_empty=True`: un `SESSION_SECRET=` vacío firmaría cookies con clave
   vacía (y producción lo aceptaría). Test en `test_admin.py`.
+- SSE detrás de Next: sin `Cache-Control: no-transform`, Next comprime con gzip y entrega todos
+  los eventos al final. Solo se ve con un modelo real (con fake el turno dura ms). Test en
+  `test_chat.py`. En el chat, la etiqueta de herramienta no se reemplaza en `pensando`.
+- Rebuild de la API re-corre el seed y borra conversaciones: el chat muestra «ya no existe»
+  (404 → `ErrorHttp`) en vez de «revisa tu conexión».
 - Re-seed recrea los administradores: una cookie vieja apunta a un id inexistente → 401 (correcto).
 - ESLint de React 19 (`react-hooks/set-state-in-effect`): no llamar una función que hace setState
   dentro de `useEffect`; usar `.then(...)` en el efecto y un contador `version` para recargar.

@@ -30,9 +30,12 @@ events, not individual tokens: this works the same with every provider and with 
 
 ## Consequences
 
-- Plain HTTP: it works through proxies (`X-Accel-Buffering: no` disables buffering in nginx),
-  it is testable with an ordinary HTTP client, and every message is a normal POST that the demo
-  rate limit can count.
+- Plain HTTP: it works through proxies, as long as they do not buffer it.
+  `Cache-Control: no-transform` stops compressing proxies, Next.js included: without it, Next
+  gzipped the stream and delivered every event at the end of the turn (seen with a real model in
+  Phase 6). `X-Accel-Buffering: no` does the same for nginx.
+- The stream is testable with an ordinary HTTP client, and every message is a normal POST that
+  the demo rate limit can count.
 - The stream opens its own database session, because it outlives the request handler. It
   commits before sending `mensaje`.
 - If the browser disconnects mid-turn, the uncommitted turn is rolled back. Nothing is
