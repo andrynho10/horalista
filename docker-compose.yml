@@ -33,6 +33,10 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
       # The model is baked into the image; see apps/api/Dockerfile.
       EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-local}
+      # Admin panel session. The defaults are for local development only.
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ADMIN_DEMO_PASSWORD: ${ADMIN_DEMO_PASSWORD:-}
     # Migrate, (re)seed demo data, then serve. Seeding is idempotent.
     command: >
       sh -c "alembic upgrade head &&
@@ -43,6 +47,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  web:
+    build:
+      context: ./apps/web
+      # The browser only talks to the web app; it forwards /api/* to the API container.
+      args:
+        API_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
