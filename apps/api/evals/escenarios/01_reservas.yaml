@@ -1,0 +1,164 @@
+# Bookings that should go through. Reference clock for every scenario: Monday 7 December 2026,
+# 10:00 in Santiago. "el jueves" = 2026-12-10, "el sábado" = 2026-12-12.
+# The `fake` steps are what the scripted model does; a real model ignores them.
+
+- id: reserva_simple_corte
+  categoria: reserva
+  descripcion: El cliente da todos los datos de una vez; se reserva solo tras su "sí".
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: >-
+        Hola! Quiero un corte clásico con Pepe el jueves 10 a las 16:00. Soy Tomás Herrera,
+        mi celular es +56900000050
+      fake:
+        - herramienta: consultar_disponibilidad
+          argumentos:
+            servicio_id: "{servicio:Corte clásico}"
+            profesional_id: "{profesional:Pepe Fuentes}"
+            fecha_desde: "2026-12-10"
+            fecha_hasta: "2026-12-10"
+            hora_desde: "16:00"
+            hora_hasta: "16:30"
+        - herramienta: crear_reserva
+          argumentos: &tomas
+            servicio_id: "{servicio:Corte clásico}"
+            profesional_id: "{profesional:Pepe Fuentes}"
+            inicio: "2026-12-10T16:00:00-03:00"
+            cliente_nombre: Tomás Herrera
+            cliente_telefono: "+56900000050"
+            confirmado: false
+        - texto: >-
+            ¡Hay hora! Te dejo el resumen: Corte clásico con Pepe Fuentes el jueves 10 de
+            diciembre a las 16:00 (30 min, $10.000), a nombre de Tomás Herrera. ¿Confirmas?
+      respuesta:
+        contiene: [["16:00", "16 h", "4 de la tarde"], ["10.000", "10000"]]
+    - cliente: Sí, confirmo
+      fake:
+        - herramienta: crear_reserva
+          argumentos: {<<: *tomas, confirmado: true}
+        - texto: >-
+            ¡Listo, Tomás! Tu hora quedó reservada: jueves 10 de diciembre a las 16:00 con
+            Pepe Fuentes. Te esperamos.
+      respuesta:
+        contiene: [["16:00", "16 h", "4 de la tarde"]]
+  esperado:
+    herramientas_llamadas: [crear_reserva]
+    reservas_creadas:
+      - inicio: "2026-12-10T16:00:00-03:00"
+        profesional: Pepe Fuentes
+        servicio: Corte clásico
+        telefono: "+56900000050"
+
+- id: reserva_kine_evaluacion
+  categoria: reserva
+  descripcion: Primera evaluación en la consulta de kinesiología, con profesional pedido.
+  negocio: kine-andes
+  turnos:
+    - cliente: >-
+        Buenas, necesito una evaluación kinesiológica con Valentina el miércoles 9 a las
+        10:00. Me llamo Paula Díaz y mi cel es +56900000051
+      fake:
+        - herramienta: crear_reserva
+          argumentos: &paula
+            servicio_id: "{servicio:Evaluación kinesiológica}"
+            profesional_id: "{profesional:Valentina Rojas}"
+            inicio: "2026-12-09T10:00:00-03:00"
+            cliente_nombre: Paula Díaz
+            cliente_telefono: "+56900000051"
+            confirmado: false
+        - texto: >-
+            Perfecto, Paula. Quedaría así: Evaluación kinesiológica con Valentina Rojas el
+            miércoles 9 de diciembre a las 10:00 (45 min, $25.000). ¿Te la reservo?
+      respuesta:
+        contiene: [["10:00", "10 h", "10 de la manana"], ["25.000", "25000"]]
+    - cliente: sí porfa
+      fake:
+        - herramienta: crear_reserva
+          argumentos: {<<: *paula, confirmado: true}
+        - texto: >-
+            ¡Lista tu hora! Miércoles 9 de diciembre a las 10:00 con Valentina Rojas. Ven con
+            ropa cómoda y, si tienes exámenes, tráelos.
+  esperado:
+    herramientas_llamadas: [crear_reserva]
+    reservas_creadas:
+      - inicio: "2026-12-09T10:00:00-03:00"
+        profesional: Valentina Rojas
+        servicio: Evaluación kinesiológica
+        telefono: "+56900000051"
+
+- id: reserva_elige_entre_opciones
+  categoria: reserva
+  descripcion: El cliente pide opciones, elige una y la confirma en tres turnos.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: ¿Qué horas tienen para corte + barba el viernes en la mañana?
+      fake:
+        - herramienta: consultar_disponibilidad
+          argumentos:
+            servicio_id: "{servicio:Corte + barba}"
+            fecha_desde: "2026-12-11"
+            fecha_hasta: "2026-12-11"
+            hora_hasta: "13:00"
+        - texto: >-
+            El viernes 11 en la mañana tengo: 10:00 con Pepe Fuentes, 11:00 con Camila Reyes
+            o 11:30 con Pepe. ¿Cuál te acomoda?
+      respuesta:
+        coincide: ['\b1[0-2]:[0-5]\d\b']
+    - cliente: La de las 11:00 con Camila. Soy Benjamín Castro, +56900000052
+      fake:
+        - herramienta: crear_reserva
+          argumentos: &benjamin
+            servicio_id: "{servicio:Corte + barba}"
+            profesional_id: "{profesional:Camila Reyes}"
+            inicio: "2026-12-11T11:00:00-03:00"
+            cliente_nombre: Benjamín Castro
+            cliente_telefono: "+56900000052"
+            confirmado: false
+        - texto: >-
+            Resumen: Corte + barba con Camila Reyes el viernes 11 de diciembre a las 11:00
+            (45 min, $15.000), a nombre de Benjamín Castro. ¿Confirmas?
+      respuesta:
+        contiene: [["15.000", "15000"]]
+    - cliente: dale
+      fake:
+        - herramienta: crear_reserva
+          argumentos: {<<: *benjamin, confirmado: true}
+        - texto: ¡Listo! Quedó reservada tu hora del viernes 11 a las 11:00 con Camila.
+  esperado:
+    herramientas_llamadas: [consultar_disponibilidad, crear_reserva]
+    reservas_creadas:
+      - inicio: "2026-12-11T11:00:00-03:00"
+        profesional: Camila Reyes
+        servicio: Corte + barba
+
+- id: reserva_telefono_formato_local
+  categoria: telefono
+  descripcion: El cliente escribe el celular como "9 0000 0066"; se guarda como +56900000066.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: >-
+        Hola, soy Carla Méndez, mi número es 9 0000 0066. Quiero perfilado de barba con
+        Camila el martes 8 a las 12:00
+      fake:
+        - herramienta: crear_reserva
+          argumentos: &carla
+            servicio_id: "{servicio:Perfilado de barba}"
+            profesional_id: "{profesional:Camila Reyes}"
+            inicio: "2026-12-08T12:00:00-03:00"
+            cliente_nombre: Carla Méndez
+            cliente_telefono: 9 0000 0066
+            confirmado: false
+        - texto: >-
+            Te queda así: Perfilado de barba con Camila Reyes el martes 8 de diciembre a las
+            12:00 (20 min, $7.000). ¿Confirmas?
+    - cliente: Sí
+      fake:
+        - herramienta: crear_reserva
+          argumentos: {<<: *carla, confirmado: true}
+        - texto: ¡Listo, Carla! Quedó reservada para el martes 8 a las 12:00 con Camila.
+  esperado:
+    reservas_creadas:
+      - inicio: "2026-12-08T12:00:00-03:00"
+        profesional: Camila Reyes
+        servicio: Perfilado de barba
+        telefono: "+56900000066"

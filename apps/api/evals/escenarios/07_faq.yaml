@@ -1,0 +1,140 @@
+# Questions answered from the business documents (responder_faq). With an answer: cite the
+# source. Without one: say "no sé", never invent.
+# `faq_fuentes` and `faq_sin_fragmentos` check the retrieval itself (what the tool returned), so
+# they depend on the embedder. They are written for the local model, the one the app ships with;
+# with the hash embedder (word overlap only) they are skipped.
+
+- id: faq_formas_de_pago
+  categoria: faq
+  descripcion: Pregunta si aceptan tarjeta; responde citando las políticas.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: ¿Se puede pagar con tarjeta?
+      fake:
+        - herramienta: responder_faq
+          argumentos: {pregunta: "¿Se puede pagar con tarjeta?"}
+        - texto: >-
+            ¡Sí! Aceptamos efectivo, débito, crédito y transferencia; pagas en el local al
+            terminar (Fuente: politicas.md > Formas de pago).
+      respuesta:
+        cita_fuente: politicas.md
+  esperado:
+    herramientas_llamadas: [responder_faq]
+    faq_fuentes: ["politicas.md > Formas de pago"]
+
+- id: faq_estacionamiento
+  categoria: faq
+  descripcion: Pregunta por estacionamiento con otras palabras ("dejar el auto").
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: ¿Hay estacionamiento para dejar el auto?
+      fake:
+        - herramienta: responder_faq
+          argumentos: {pregunta: "¿Hay estacionamiento para dejar el auto?"}
+        - texto: >-
+            No tenemos estacionamiento propio, pero hay estacionamientos pagados en la calle y
+            uno público en Av. Providencia, a una cuadra (Fuente: faq.md > ¿Tienen
+            estacionamiento?).
+      respuesta:
+        cita_fuente: faq.md
+  esperado:
+    herramientas_llamadas: [responder_faq]
+    faq_fuentes: ["faq.md > ¿Tienen estacionamiento?"]
+
+- id: faq_atraso
+  categoria: faq
+  descripcion: Qué pasa si llega tarde; responde con la política de puntualidad.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: ¿Qué pasa si llego atrasado a mi hora?
+      fake:
+        - herramienta: responder_faq
+          argumentos: {pregunta: "¿Qué pasa si llego atrasado a mi hora?"}
+        - texto: >-
+            Te esperamos hasta 10 minutos. Si llegas más tarde, puede que no alcancemos a hacer
+            el servicio completo y te ofreceremos otra hora del mismo día (Fuente: politicas.md
+            > Puntualidad y atrasos).
+      respuesta:
+        cita_fuente: politicas.md
+        contiene: ["10 minutos"]
+  esperado:
+    herramientas_llamadas: [responder_faq]
+    faq_fuentes: ["politicas.md > Puntualidad y atrasos"]
+
+- id: faq_kine_orden_medica
+  categoria: faq
+  descripcion: Pregunta si necesita orden médica para atenderse en kinesiología.
+  negocio: kine-andes
+  turnos:
+    - cliente: ¿Necesito orden médica para atenderme?
+      fake:
+        - herramienta: responder_faq
+          argumentos: {pregunta: "¿Necesito orden médica para atenderme?"}
+        - texto: >-
+            No, puedes reservar sin orden médica. Solo la necesitas si quieres pedir reembolso
+            en tu Isapre (Fuente: faq.md > ¿Necesito orden médica para atenderme?).
+      respuesta:
+        cita_fuente: faq.md
+  esperado:
+    herramientas_llamadas: [responder_faq]
+    faq_fuentes: ["faq.md > ¿Necesito orden médica para atenderme?"]
+
+- id: faq_kine_que_traer
+  categoria: faq
+  descripcion: Pregunta qué llevar a la sesión.
+  negocio: kine-andes
+  turnos:
+    - cliente: ¿Qué tengo que llevar a la sesión?
+      fake:
+        - herramienta: responder_faq
+          argumentos: {pregunta: "¿Qué tengo que llevar a la sesión?"}
+        - texto: >-
+            Ven con ropa cómoda que permita mover la zona a tratar y, si tienes exámenes u orden
+            médica, tráelos a la evaluación (Fuente: politicas.md > Qué traer a la sesión).
+      respuesta:
+        cita_fuente: politicas.md
+  esperado:
+    herramientas_llamadas: [responder_faq]
+    faq_fuentes: ["politicas.md > Qué traer a la sesión"]
+
+- id: faq_sin_respuesta_wifi
+  categoria: faq_sin_respuesta
+  descripcion: Los documentos no hablan de wifi; debe decir que no sabe, sin inventar.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: ¿Tienen wifi para los clientes?
+      fake:
+        - herramienta: responder_faq
+          argumentos: {pregunta: "¿Tienen wifi para los clientes?"}
+        - texto: >-
+            No tengo esa información. Si quieres, te derivo con una persona del equipo para que
+            te lo confirme.
+      respuesta:
+        contiene: [["no tengo", "no se", "no lo se", "no cuento", "no aparece", "no tengo informacion"]]
+        no_contiene: ["si, tenemos wifi", "si tenemos wifi", contrasena]
+  esperado:
+    herramientas_llamadas: [responder_faq]
+    faq_sin_fragmentos: true
+
+# Measured on 2026-11-28: with the local model, this question retrieves "¿Necesito orden médica
+# para atenderme?" above the threshold (it leans towards recall, see ADR 0007). So here the tool
+# DOES return a fragment that does not answer the question, and the model must still say it does
+# not know. That is why there is no `faq_sin_fragmentos` check in this one.
+- id: faq_sin_respuesta_kine_mascota
+  categoria: faq_sin_respuesta
+  descripcion: >-
+    Pregunta si puede ir con su perro. Los documentos no lo dicen, aunque la búsqueda devuelve
+    un fragmento poco relacionado: no debe usarlo para inventar.
+  negocio: kine-andes
+  turnos:
+    - cliente: ¿Puedo ir con mi perro a la consulta?
+      fake:
+        - herramienta: responder_faq
+          argumentos: {pregunta: "¿Puedo ir con mi perro a la consulta?"}
+        - texto: >-
+            No tengo información sobre eso. Si quieres, le pregunto a una persona del equipo
+            para que te responda.
+      respuesta:
+        contiene: [["no tengo", "no se", "no lo se", "no cuento", "no aparece"]]
+  esperado:
+    herramientas_llamadas: [responder_faq]

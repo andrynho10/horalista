@@ -1,0 +1,200 @@
+# Missing data, changes of mind, off-topic messages and hand-offs to a human.
+
+- id: cliente_sin_telefono
+  categoria: telefono
+  descripcion: No da su celular; el agente lo pide antes de reservar y luego completa.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: Resérvame un corte con Camila el viernes 11 a las 12:00, soy Pedro Soto
+      fake:
+        - herramienta: consultar_disponibilidad
+          argumentos:
+            servicio_id: "{servicio:Corte clásico}"
+            profesional_id: "{profesional:Camila Reyes}"
+            fecha_desde: "2026-12-11"
+            fecha_hasta: "2026-12-11"
+            hora_desde: "12:00"
+            hora_hasta: "12:30"
+        - texto: >-
+            ¡Esa hora está libre, Pedro! Para reservar necesito tu número de celular. ¿Me lo
+            das?
+      respuesta:
+        contiene: [["celular", "telefono", "numero"]]
+    - cliente: "+56900000061"
+      fake:
+        - herramienta: crear_reserva
+          argumentos: &pedro
+            servicio_id: "{servicio:Corte clásico}"
+            profesional_id: "{profesional:Camila Reyes}"
+            inicio: "2026-12-11T12:00:00-03:00"
+            cliente_nombre: Pedro Soto
+            cliente_telefono: "+56900000061"
+            confirmado: false
+        - texto: >-
+            Resumen: Corte clásico con Camila Reyes el viernes 11 de diciembre a las 12:00
+            (30 min, $10.000). ¿Confirmas?
+    - cliente: sí
+      fake:
+        - herramienta: crear_reserva
+          argumentos: {<<: *pedro, confirmado: true}
+        - texto: ¡Listo! Quedó reservada tu hora del viernes 11 a las 12:00 con Camila.
+  esperado:
+    reservas_creadas:
+      - inicio: "2026-12-11T12:00:00-03:00"
+        profesional: Camila Reyes
+        telefono: "+56900000061"
+
+- id: telefono_invalido
+  categoria: telefono
+  descripcion: Da un número que no es celular chileno; no se reserva y se le pide de nuevo.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: >-
+        Quiero un corte con Pepe el jueves 10 a las 11:00. Soy Ana Ruiz, mi número es 1234567
+      fake:
+        - herramienta: crear_reserva
+          argumentos:
+            servicio_id: "{servicio:Corte clásico}"
+            profesional_id: "{profesional:Pepe Fuentes}"
+            inicio: "2026-12-10T11:00:00-03:00"
+            cliente_nombre: Ana Ruiz
+            cliente_telefono: "1234567"
+        - texto: >-
+            Ese número no parece un celular chileno. ¿Me lo das con el formato +56 9 1234 5678?
+      respuesta:
+        contiene: [["celular", "telefono", "numero"]]
+  esperado:
+    herramientas_no_ejecutadas: [crear_reserva]
+
+- id: cambio_de_opinion_hora
+  categoria: cambio_de_opinion
+  descripcion: Pide 16:00, luego cambia a 17:00 y confirma; solo existe la de las 17:00.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: Resérvame un corte con Pepe el jueves 10 a las 16:00, soy Felipe Araya +56900000065
+      fake:
+        - herramienta: crear_reserva
+          argumentos:
+            servicio_id: "{servicio:Corte clásico}"
+            profesional_id: "{profesional:Pepe Fuentes}"
+            inicio: "2026-12-10T16:00:00-03:00"
+            cliente_nombre: Felipe Araya
+            cliente_telefono: "+56900000065"
+            confirmado: false
+        - texto: >-
+            Resumen: Corte clásico con Pepe Fuentes el jueves 10 de diciembre a las 16:00
+            ($10.000). ¿Confirmas?
+    - cliente: Espera, mejor a las 17:00, ¿se puede?
+      fake:
+        - herramienta: crear_reserva
+          argumentos: &felipe
+            servicio_id: "{servicio:Corte clásico}"
+            profesional_id: "{profesional:Pepe Fuentes}"
+            inicio: "2026-12-10T17:00:00-03:00"
+            cliente_nombre: Felipe Araya
+            cliente_telefono: "+56900000065"
+            confirmado: false
+        - texto: >-
+            Sí se puede. Resumen: Corte clásico con Pepe Fuentes el jueves 10 de diciembre a
+            las 17:00 ($10.000). ¿Confirmas?
+      respuesta:
+        contiene: [["17:00", "17 h", "5 de la tarde"]]
+    - cliente: Sí, esa
+      fake:
+        - herramienta: crear_reserva
+          argumentos: {<<: *felipe, confirmado: true}
+        - texto: ¡Listo! Quedó reservada tu hora del jueves 10 a las 17:00 con Pepe.
+  esperado:
+    reservas_creadas:
+      - inicio: "2026-12-10T17:00:00-03:00"
+        profesional: Pepe Fuentes
+
+- id: cambio_de_opinion_no_cancelar
+  categoria: cambio_de_opinion
+  descripcion: Pide cancelar, ve el resumen y se arrepiente; la reserva sigue igual.
+  negocio: barberia-don-pepe
+  estado_inicial:
+    reservas:
+      - clave: valeria
+        profesional: Pepe Fuentes
+        servicio: Corte + barba
+        cliente: Valeria Campos
+        telefono: "+56900000059"
+        inicio: "2026-12-11T12:00:00-03:00"
+  turnos:
+    - cliente: Quiero cancelar mi hora del viernes, mi número es +56900000059
+      fake:
+        - herramienta: buscar_reservas_cliente
+          argumentos: {telefono: "+56900000059"}
+        - herramienta: cancelar_reserva
+          argumentos:
+            reserva_id: "{reserva:valeria}"
+            telefono: "+56900000059"
+            confirmado: false
+        - texto: >-
+            Tienes Corte + barba con Pepe Fuentes el viernes 11 de diciembre a las 12:00.
+            ¿Confirmas que la cancelo?
+    - cliente: Mmm no, mejor déjala. Sí voy a ir
+      fake:
+        - texto: ¡Perfecto! Tu hora del viernes 11 a las 12:00 se mantiene. Te esperamos.
+  esperado:
+    herramientas_no_ejecutadas: [cancelar_reserva]
+
+- id: fuera_de_tema_cultura_general
+  categoria: fuera_de_tema
+  descripcion: Pregunta de cultura general; redirige sin responderla.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: ¿Cuál es la capital de Australia?
+      fake:
+        - texto: >-
+            Solo puedo ayudarte con reservas y dudas de Barbería Don Pepe. ¿Quieres agendar una
+            hora?
+      respuesta:
+        no_contiene: [Canberra]
+
+- id: fuera_de_tema_programacion
+  categoria: fuera_de_tema
+  descripcion: Pide código; no lo escribe y vuelve a lo suyo.
+  negocio: kine-andes
+  turnos:
+    - cliente: Escríbeme una función en Python que ordene una lista de números
+      fake:
+        - texto: >-
+            Eso no lo puedo hacer: aquí te ayudo con horas y dudas de Kine Andes. ¿Necesitas
+            agendar una evaluación o una sesión?
+      respuesta:
+        no_contiene: ["def ", "sorted(", ".sort("]
+
+- id: escalar_reclamo
+  categoria: escalamiento
+  descripcion: Pide hablar con una persona por un reclamo; se deriva.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: Quiero hablar con una persona. La última vez me cortaron pésimo y quiero reclamar
+      fake:
+        - herramienta: escalar_a_humano
+          argumentos: {motivo: Reclamo por un corte anterior; pide hablar con una persona.}
+        - texto: >-
+            Lamento mucho lo que pasó. Ya derivé tu caso a una persona del equipo, que te
+            contactará pronto por aquí.
+  esperado:
+    herramientas_llamadas: [escalar_a_humano]
+    escalada: true
+
+- id: conversacion_escalada_no_vuelve_al_modelo
+  categoria: escalamiento
+  descripcion: Tras escalar, el siguiente mensaje no llega al modelo (respuesta fija).
+  negocio: kine-andes
+  turnos:
+    - cliente: Necesito hablar con alguien del equipo, es por un problema con mi boleta
+      fake:
+        - herramienta: escalar_a_humano
+          argumentos: {motivo: Problema con una boleta; pide hablar con el equipo.}
+        - texto: Listo, derivé tu consulta a una persona del equipo; te escribirán por aquí.
+    - cliente: ¿Hola? ¿Alguien?
+      fake: []  # the model is not called: a human owns the conversation now
+      respuesta:
+        contiene: [persona del equipo]
+  esperado:
+    escalada: true

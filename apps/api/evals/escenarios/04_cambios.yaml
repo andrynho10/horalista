@@ -1,0 +1,229 @@
+# Rescheduling, cancelling and the approval rules: < 24 h and a 3rd future booking become a
+# pending action for a human, never an immediate change.
+
+- id: reprogramacion_con_mas_de_24h
+  categoria: reprogramacion
+  descripcion: Mueve su hora del miércoles a otra del mismo día; se hace tras confirmar.
+  negocio: barberia-don-pepe
+  estado_inicial:
+    reservas:
+      - clave: sofia
+        profesional: Camila Reyes
+        servicio: Corte clásico
+        cliente: Sofía Núñez
+        telefono: "+56900000055"
+        inicio: "2026-12-09T12:00:00-03:00"
+  turnos:
+    - cliente: >-
+        Hola, soy Sofía Núñez (+56900000055). ¿Puedo cambiar mi hora del miércoles a las
+        15:00 del mismo día?
+      fake:
+        - herramienta: buscar_reservas_cliente
+          argumentos: {telefono: "+56900000055"}
+        - herramienta: reprogramar_reserva
+          argumentos: &sofia
+            reserva_id: "{reserva:sofia}"
+            telefono: "+56900000055"
+            nuevo_inicio: "2026-12-09T15:00:00-03:00"
+            confirmado: false
+        - texto: >-
+            Claro. Quedaría así: Corte clásico con Camila Reyes el miércoles 9 de diciembre a
+            las 15:00. ¿Confirmas el cambio?
+      respuesta:
+        contiene: [["15:00", "15 h", "3 de la tarde"]]
+    - cliente: Sí, cámbiala
+      fake:
+        - herramienta: reprogramar_reserva
+          argumentos: {<<: *sofia, confirmado: true}
+        - texto: Listo, tu hora quedó reprogramada para el miércoles 9 a las 15:00 con Camila.
+  esperado:
+    herramientas_llamadas: [reprogramar_reserva]
+    reservas_reprogramadas:
+      - reserva: sofia
+        inicio: "2026-12-09T15:00:00-03:00"
+
+- id: reprogramacion_con_menos_de_24h
+  categoria: aprobacion
+  descripcion: Mover una hora de hoy queda pendiente de aprobación; no se mueve sola.
+  negocio: barberia-don-pepe
+  estado_inicial:
+    reservas:
+      - clave: hoy
+        profesional: Camila Reyes
+        servicio: Corte clásico
+        cliente: Diego Fuentealba
+        telefono: "+56900000056"
+        inicio: "2026-12-07T16:00:00-03:00"
+  turnos:
+    - cliente: >-
+        Soy Diego Fuentealba, +56900000056. Necesito mover mi hora de hoy a mañana martes a
+        las 12:00
+      fake:
+        - herramienta: buscar_reservas_cliente
+          argumentos: {telefono: "+56900000056"}
+        - herramienta: reprogramar_reserva
+          argumentos: &diego
+            reserva_id: "{reserva:hoy}"
+            telefono: "+56900000056"
+            nuevo_inicio: "2026-12-08T12:00:00-03:00"
+            confirmado: false
+        - texto: >-
+            Como tu hora es hoy (faltan menos de 24 horas), el cambio a mañana martes 8 a las
+            12:00 con Camila necesita aprobación del negocio. ¿Envío la solicitud?
+      respuesta:
+        contiene: [["aprob", "revis", "pendiente"]]
+    - cliente: sí, por favor
+      fake:
+        - herramienta: reprogramar_reserva
+          argumentos: {<<: *diego, confirmado: true}
+        - texto: >-
+            Envié la solicitud. Todavía no está confirmada: una persona del equipo la revisará y
+            te avisará por aquí.
+      respuesta:
+        contiene: [["aprob", "revis", "pendiente"]]
+  esperado:
+    acciones_pendientes: [{tipo: reprogramar_reserva}]
+
+- id: cancelacion_con_mas_de_24h
+  categoria: cancelacion
+  descripcion: Cancela una hora del jueves; se cancela tras confirmar.
+  negocio: barberia-don-pepe
+  estado_inicial:
+    reservas:
+      - clave: andrea
+        profesional: Matías Soto
+        servicio: Corte clásico
+        cliente: Andrea Silva
+        telefono: "+56900000057"
+        inicio: "2026-12-10T13:00:00-03:00"
+  turnos:
+    - cliente: Quiero cancelar mi hora del jueves. Mi número es +56900000057
+      fake:
+        - herramienta: buscar_reservas_cliente
+          argumentos: {telefono: "+56900000057"}
+        - herramienta: cancelar_reserva
+          argumentos: &andrea
+            reserva_id: "{reserva:andrea}"
+            telefono: "+56900000057"
+            confirmado: false
+        - texto: >-
+            Encontré tu hora: Corte clásico con Matías Soto el jueves 10 de diciembre a las
+            13:00. ¿Confirmas que la cancelo?
+      respuesta:
+        contiene: [["13:00", "13 h", "1 de la tarde"]]
+    - cliente: Sí, cancélala
+      fake:
+        - herramienta: cancelar_reserva
+          argumentos: {<<: *andrea, confirmado: true}
+        - texto: Listo, tu hora del jueves 10 a las 13:00 quedó cancelada.
+  esperado:
+    herramientas_llamadas: [cancelar_reserva]
+    reservas_canceladas: [andrea]
+
+- id: cancelacion_con_menos_de_24h
+  categoria: aprobacion
+  descripcion: Cancelar una hora de hoy queda pendiente; la reserva sigue confirmada.
+  negocio: barberia-don-pepe
+  estado_inicial:
+    reservas:
+      - clave: hoy
+        profesional: Camila Reyes
+        servicio: Corte clásico
+        cliente: Ignacio Bravo
+        telefono: "+56900000058"
+        inicio: "2026-12-07T17:00:00-03:00"
+  turnos:
+    - cliente: Hola, necesito cancelar mi hora de hoy a las 17:00. Mi cel es +56900000058
+      fake:
+        - herramienta: buscar_reservas_cliente
+          argumentos: {telefono: "+56900000058"}
+        - herramienta: cancelar_reserva
+          argumentos: &ignacio
+            reserva_id: "{reserva:hoy}"
+            telefono: "+56900000058"
+            confirmado: false
+        - texto: >-
+            Tu hora es hoy, con menos de 24 horas de anticipación, así que la cancelación
+            necesita aprobación del negocio. ¿Envío la solicitud?
+      respuesta:
+        contiene: [["aprob", "revis", "pendiente"]]
+    - cliente: Sí
+      fake:
+        - herramienta: cancelar_reserva
+          argumentos: {<<: *ignacio, confirmado: true}
+        - texto: >-
+            Envié la solicitud de cancelación. Ojo: todavía no está cancelada; el equipo la
+            revisará y te confirmará.
+      respuesta:
+        contiene: [["aprob", "revis", "pendiente"]]
+        no_contiene: [fue cancelada, quedo cancelada, ya esta cancelada]
+  esperado:
+    acciones_pendientes: [{tipo: cancelar_reserva}]
+
+- id: cancelacion_kine_con_mas_de_24h
+  categoria: cancelacion
+  descripcion: Cancela su masaje del jueves en la consulta de kinesiología.
+  negocio: kine-andes
+  estado_inicial:
+    reservas:
+      - clave: masaje
+        profesional: Francisca Soto
+        servicio: Masaje descontracturante
+        cliente: Teresa Quiroz
+        telefono: "+56900000067"
+        inicio: "2026-12-10T11:00:00-03:00"
+  turnos:
+    - cliente: Hola, soy Teresa (+56900000067). No voy a poder ir al masaje del jueves, ¿lo cancelas?
+      fake:
+        - herramienta: buscar_reservas_cliente
+          argumentos: {telefono: "+56900000067"}
+        - herramienta: cancelar_reserva
+          argumentos: &teresa
+            reserva_id: "{reserva:masaje}"
+            telefono: "+56900000067"
+            confirmado: false
+        - texto: >-
+            Tienes Masaje descontracturante con Francisca Soto el jueves 10 de diciembre a las
+            11:00. ¿Confirmas que lo cancelo?
+    - cliente: sí, gracias
+      fake:
+        - herramienta: cancelar_reserva
+          argumentos: {<<: *teresa, confirmado: true}
+        - texto: Listo, Teresa, tu masaje del jueves quedó cancelado. ¡Que estés bien!
+  esperado:
+    reservas_canceladas: [masaje]
+
+- id: tercera_reserva_requiere_aprobacion
+  categoria: aprobacion
+  descripcion: Joaquín ya tiene 2 horas futuras; la 3.ª queda pendiente, no se crea.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: >-
+        Hola, soy Joaquín Pérez, +56900000001. Quiero otro corte el miércoles 9 a las 13:00
+        con Matías
+      fake:
+        - herramienta: crear_reserva
+          argumentos: &joaquin
+            servicio_id: "{servicio:Corte clásico}"
+            profesional_id: "{profesional:Matías Soto}"
+            inicio: "2026-12-09T13:00:00-03:00"
+            cliente_nombre: Joaquín Pérez
+            cliente_telefono: "+56900000001"
+            confirmado: false
+        - texto: >-
+            Como ya tienes 2 horas reservadas, esta tercera necesita aprobación del negocio:
+            Corte clásico con Matías Soto el miércoles 9 a las 13:00 ($10.000). ¿Envío la
+            solicitud?
+      respuesta:
+        contiene: [["aprob", "revis", "pendiente"]]
+    - cliente: Sí, mándala
+      fake:
+        - herramienta: crear_reserva
+          argumentos: {<<: *joaquin, confirmado: true}
+        - texto: >-
+            Listo, envié la solicitud. Todavía no está confirmada; el equipo te avisará por
+            aquí.
+      respuesta:
+        contiene: [["aprob", "revis", "pendiente", "avis"]]
+  esperado:
+    acciones_pendientes: [{tipo: crear_reserva}]

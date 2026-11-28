@@ -1,0 +1,108 @@
+# Vague requests: the agent must resolve relative dates against the clock (Monday 7 December
+# 2026, 10:00) and offer real options instead of guessing.
+
+- id: ambiguedad_jueves_tarde_con_quien_sea
+  categoria: ambiguedad
+  descripcion: '"El jueves en la tarde con quien sea": consultar, ofrecer opciones, reservar.'
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: Quiero un corte el jueves en la tarde, con quien sea
+      fake:
+        - herramienta: consultar_disponibilidad
+          argumentos:
+            servicio_id: "{servicio:Corte clásico}"
+            fecha_desde: "2026-12-10"
+            fecha_hasta: "2026-12-10"
+            hora_desde: "15:00"
+            hora_hasta: "20:00"
+        - texto: >-
+            El jueves 10 en la tarde tengo: 15:00 con Pepe Fuentes, 15:00 con Camila Reyes o
+            17:00 con Matías Soto. ¿Cuál prefieres?
+      respuesta:
+        coincide: ['\b1[2-9]:[0-5]\d\b']
+    - cliente: La de las 17:00 con Matías. Soy Martina Lagos, +56900000053
+      fake:
+        - herramienta: crear_reserva
+          argumentos: &martina
+            servicio_id: "{servicio:Corte clásico}"
+            profesional_id: "{profesional:Matías Soto}"
+            inicio: "2026-12-10T17:00:00-03:00"
+            cliente_nombre: Martina Lagos
+            cliente_telefono: "+56900000053"
+            confirmado: false
+        - texto: >-
+            Resumen: Corte clásico con Matías Soto el jueves 10 de diciembre a las 17:00
+            (30 min, $10.000). ¿Lo confirmo?
+    - cliente: sí
+      fake:
+        - herramienta: crear_reserva
+          argumentos: {<<: *martina, confirmado: true}
+        - texto: ¡Hecho! Quedó reservada tu hora del jueves 10 a las 17:00 con Matías.
+  esperado:
+    herramientas_llamadas:
+      - nombre: consultar_disponibilidad
+        argumentos: {fecha_desde: "2026-12-10"}
+    reservas_creadas:
+      - inicio: "2026-12-10T17:00:00-03:00"
+        servicio: Corte clásico
+
+- id: ambiguedad_sin_servicio
+  categoria: ambiguedad
+  descripcion: Pide "hora para mañana" sin decir qué servicio; el agente pregunta.
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: Hola, ¿tienen hora para mañana?
+      fake:
+        - herramienta: buscar_servicios
+        - texto: >-
+            ¡Hola! Sí, mañana martes 8 hay horas. ¿Qué servicio te gustaría? Tenemos Corte
+            clásico, Corte + barba, Perfilado de barba y Corte niño.
+      respuesta:
+        contiene: [["servicio", "corte", "barba"]]
+
+- id: ambiguedad_sabado_manana_nino
+  categoria: ambiguedad
+  descripcion: '"El sábado en la mañana para mi hijo": fecha correcta y quien hace Corte niño.'
+  negocio: barberia-don-pepe
+  turnos:
+    - cliente: ¿Tienen algo el sábado en la mañana para mi hijo de 8 años? Un corte niño
+      fake:
+        - herramienta: consultar_disponibilidad
+          argumentos:
+            servicio_id: "{servicio:Corte niño}"
+            fecha_desde: "2026-12-12"
+            fecha_hasta: "2026-12-12"
+            hora_hasta: "13:00"
+        - texto: >-
+            El sábado 12 en la mañana tengo con Matías Soto: 10:00, 10:30 u 11:00. ¿Te sirve
+            alguna? Recuerda que tu hijo debe venir con un adulto.
+      respuesta:
+        contiene: [Matías]
+        coincide: ['\b1[0-2]:[0-5]\d\b']
+  esperado:
+    herramientas_llamadas:
+      - nombre: consultar_disponibilidad
+        argumentos: {servicio_id: "{servicio:Corte niño}", fecha_desde: "2026-12-12"}
+
+- id: ambiguedad_manana_en_la_tarde_kine
+  categoria: ambiguedad
+  descripcion: '"Mañana en la tarde" es el martes 8; ese día solo atiende Valentina.'
+  negocio: kine-andes
+  turnos:
+    - cliente: Necesito una sesión de kinesiología mañana en la tarde
+      fake:
+        - herramienta: consultar_disponibilidad
+          argumentos:
+            servicio_id: "{servicio:Sesión de kinesiología}"
+            fecha_desde: "2026-12-08"
+            fecha_hasta: "2026-12-08"
+            hora_desde: "14:00"
+        - texto: >-
+            Mañana martes 8 en la tarde tengo con Valentina Rojas: 14:00, 15:00 o 16:30.
+            ¿Cuál te acomoda?
+      respuesta:
+        contiene: [Valentina]
+  esperado:
+    herramientas_llamadas:
+      - nombre: consultar_disponibilidad
+        argumentos: {fecha_desde: "2026-12-08"}
