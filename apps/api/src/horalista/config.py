@@ -13,6 +13,8 @@ TIMEZONE = ZoneInfo("America/Santiago")
 
 NombreProveedor = Literal["fake", "anthropic", "openai", "ollama"]
 Esfuerzo = Literal["low", "medium", "high", "xhigh", "max"]
+# local = multilingual model on CPU; hash = word overlap only (tests); none = full-text search.
+NombreEmbeddings = Literal["local", "hash", "none"]
 
 
 class Settings(BaseSettings):
@@ -36,6 +38,9 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_base_url: str | None = None
     ollama_base_url: str = "http://localhost:11434/v1"
+
+    # --- FAQ retrieval (RAG) ---
+    embeddings_provider: NombreEmbeddings = "local"
 
     # --- Agent limits ---
     agente_max_pasos: int = 6

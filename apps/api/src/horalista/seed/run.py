@@ -5,11 +5,14 @@ Run with: uv run python -m horalista.seed.run
 
 import asyncio
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from horalista.config import TIMEZONE
+from horalista.config import TIMEZONE, get_settings
+from horalista.conocimiento.embeddings import Embedder, crear_embedder
+from horalista.conocimiento.ingesta import ingerir_directorio
 from horalista.db import SessionFactory
 from horalista.models import (
     Cliente,
@@ -22,22 +25,31 @@ from horalista.models import (
 )
 from horalista.seed.data import NEGOCIOS_DEMO, NegocioSeed
 
+# One folder of Markdown documents per business slug.
+CONOCIMIENTO = Path(__file__).parent / "conocimiento"
+
 
 def lunes_proxima_semana(hoy: date) -> date:
     """Demo bookings go in next week, so the demo always shows a future agenda."""
     return hoy + timedelta(days=7 - hoy.weekday())
 
 
-async def sembrar(session: AsyncSession, hoy: date) -> None:
+async def sembrar(session: AsyncSession, hoy: date, embedder: Embedder | None = None) -> None:
     slugs = [n.slug for n in NEGOCIOS_DEMO]
     # ON DELETE CASCADE removes everything that belongs to these businesses.
     await session.execute(delete(Negocio).where(Negocio.slug.in_(slugs)))
     for negocio_seed in NEGOCIOS_DEMO:
-        await _sembrar_negocio(session, negocio_seed, lunes_proxima_semana(hoy))
+        negocio = await _sembrar_negocio(session, negocio_seed, lunes_proxima_semana(hoy))
+        await ingerir_directorio(
+            session,
+            negocio_id=negocio.id,
+            directorio=CONOCIMIENTO / negocio_seed.slug,
+            embedder=embedder,
+        )
     await session.commit()
 
 
-async def _sembrar_negocio(session: AsyncSession, seed: NegocioSeed, lunes: date) -> None:
+async def _sembrar_negocio(session: AsyncSession, seed: NegocioSeed, lunes: date) -> Negocio:
     negocio = Negocio(
         slug=seed.slug,
         nombre=seed.nombre,
@@ -96,11 +108,12 @@ async def _sembrar_negocio(session: AsyncSession, seed: NegocioSeed, lunes: date
             )
         )
     await session.flush()
+    return negocio
 
 
 async def main() -> None:
     async with SessionFactory() as session:
-        await sembrar(session, datetime.now(TIMEZONE).date())
+        await sembrar(session, datetime.now(TIMEZONE).date(), crear_embedder(get_settings()))
     print(f"Seeded {len(NEGOCIOS_DEMO)} demo businesses.")
 
 
