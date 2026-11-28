@@ -14,14 +14,14 @@ Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcan
 | 1. Fundaciones (monorepo, compose, modelos, Alembic, seed, CI) | ✅ |
 | 2. Dominio y guardrails (disponibilidad, reservas, aprobaciones, concurrencia) | ✅ |
 | 3. Herramientas + agente (registro, ejecutor, loop, proveedores, SSE) | ✅ |
-| 4. RAG de FAQ | ⏭️ siguiente |
-| 5. Evals | pendiente |
+| 4. RAG de FAQ (pgvector + modelo local, `responder_faq`) | ✅ |
+| 5. Evals | ⏭️ siguiente |
 | 6. Frontend (chat + admin) | pendiente |
 | 7. Servidor MCP | pendiente |
 | 8. Despliegue y pulido | pendiente |
 
 Repo: `github.com/andrynho10/horalista` (privado por ahora; se hace público en la Fase 8).
-178 tests, cobertura 98% (dominio 99%), CI en verde.
+203 tests, cobertura 98% (dominio 99%).
 
 ## Comandos
 
@@ -45,12 +45,16 @@ apps/api/src/horalista/
                  telefono, tiempo, errores. No sabe nada de HTTP ni de IA.
   herramientas/  base (Herramienta, Contexto, Riesgo), catalogo (8 tools), ejecutor (guardrails)
   agente/        tipos neutrales, prompt, loop, costos, proveedores/{fake,claude,openai_compatible,fabrica}
+  conocimiento/  RAG: fragmentar (Markdown por `## `), embeddings (Local/Hash), ingesta, busqueda
   api/           deps, conversaciones (endpoints del chat + SSE)
-  seed/          datos ficticios: Barbería Don Pepe (Providencia), Kine Andes (Ñuñoa)
-apps/api/migrations/versions/  0001 inicial, 0002 email cliente, 0003 turnos
-apps/api/tests/  dominio/, herramientas/, agente/, api/  (+ factories en tests/dominio/factories.py)
+  seed/          datos ficticios: Barbería Don Pepe (Providencia), Kine Andes (Ñuñoa);
+                 seed/conocimiento/<slug>/{politicas,faq}.md
+apps/api/migrations/versions/  0001 inicial, 0002 email cliente, 0003 turnos,
+                 0004 pgvector + embedding en fragmento
+apps/api/tests/  dominio/, herramientas/, agente/, api/, conocimiento/ (+ tests/dominio/factories.py)
 docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003 FakeProvider ·
-                 0004 human-in-the-loop · 0005 SSE vs WebSockets
+                 0004 human-in-the-loop · 0005 SSE vs WebSockets · 0006 pgvector en Postgres ·
+                 0007 embeddings locales
 ```
 
 ## Convenciones
@@ -89,6 +93,13 @@ docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003
 - Streaming SSE por eventos del agente (no por token). El endpoint hace **commit antes de
   emitir `mensaje`**.
 - Prompt en dos partes (instrucciones cacheables + contexto temporal sin caché).
+- **RAG:** un fragmento por sección `## ` (el título es la pregunta y forma la cita
+  `archivo.md > Sección`). Embeddings locales `paraphrase-multilingual-MiniLM-L12-v2` (384 dim,
+  fastembed/ONNX, horneado en la imagen Docker). Coseno con umbral por modelo
+  (`EmbedderLocal.umbral = 0.35`, calibrado en `tests/conocimiento/test_modelo_local.py`: top-3
+  8/10, fuera de dominio máx. 0,29). Bajo el umbral → «no sé». Sin embedder o sin vectores del
+  modelo actual → full-text en español con OR. Precios **no** van en Markdown (fuente única:
+  `buscar_servicios`). El `embedder` se inyecta por `ConfigAgente` → `Contexto`.
 - Claude: `client.beta.messages.create` con `fallbacks: "default"` (beta
   `server-side-fallback-2026-07-01`) en modelos compatibles; se reenvía el contenido `crudo`
   del asistente sin cambios (bloques de thinking).
@@ -100,3 +111,6 @@ docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003
   implícito (`MissingGreenlet`): por eso `_recargar_conversacion` y vincular el teléfono antes.
 - Docker Compose pasa variables no definidas como `""`: tratar vacío como no definido.
 - Tests de zona horaria: usar `UTC` explícito, no `astimezone()` (depende del PC).
+- El modelo local devuelve vectores **no normalizados**: se normalizan en `EmbedderLocal`.
+- En Windows, `Path.write_text` escribe CRLF: usar `write_bytes(s.encode())` o el editor.
+- Tests con el modelo real solo con `HORALISTA_TEST_MODELO_LOCAL=1` (CI lo activa y cachea el modelo).
