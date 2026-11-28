@@ -17,6 +17,8 @@ from horalista.agente.tipos import (
     Mensaje,
     RespuestaModelo,
 )
+from horalista.conocimiento.embeddings import EmbedderHash
+from horalista.conocimiento.ingesta import ingerir_documento
 from horalista.models import (
     Conversacion,
     EstadoConversacion,
@@ -310,3 +312,35 @@ async def test_escalated_conversation_does_not_call_the_model(session: AsyncSess
 async def test_unknown_conversation_raises(session: AsyncSession) -> None:
     with pytest.raises(LookupError):
         await _turno(session, FakeProvider([]), UUID(int=0), "hola")
+
+
+# --- FAQ ----------------------------------------------------------------------------------
+
+
+async def test_agent_config_embedder_reaches_the_faq_tool(session: AsyncSession) -> None:
+    agenda = await crear_agenda(session)
+    await ingerir_documento(
+        session,
+        negocio_id=agenda.negocio.id,
+        fuente="faq.md",
+        markdown="## ¿Tienen estacionamiento?\nNo, pero hay estacionamientos pagados cerca.",
+        embedder=EmbedderHash(),
+    )
+    conversacion_id = await _conversacion(session, agenda)
+    proveedor = FakeProvider(
+        [
+            herramienta("responder_faq", {"pregunta": "¿Tienen estacionamiento?"}),
+            texto("No tenemos (Fuente: faq.md > ¿Tienen estacionamiento?)."),
+        ]
+    )
+
+    config = ConfigAgente(embedder=EmbedderHash())
+    await _turno(session, proveedor, conversacion_id, "hay estacionamiento?", config)
+
+    resultado = _ultimo_resultado(proveedor.llamadas_recibidas[-1])
+    assert resultado["fragmentos"] == [
+        {
+            "fuente": "faq.md > ¿Tienen estacionamiento?",
+            "texto": "¿Tienen estacionamiento?\nNo, pero hay estacionamientos pagados cerca.",
+        }
+    ]

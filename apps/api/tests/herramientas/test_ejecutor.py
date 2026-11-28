@@ -8,6 +8,8 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from horalista.conocimiento.embeddings import EmbedderHash
+from horalista.conocimiento.ingesta import ingerir_documento
 from horalista.herramientas.base import Contexto, Entrada, Herramienta, Riesgo
 from horalista.herramientas.catalogo import HERRAMIENTAS, REGISTRO
 from horalista.herramientas.ejecutor import Ejecucion, ejecutar_herramienta
@@ -485,3 +487,62 @@ async def test_proposal_only_channel_turns_reschedule_into_a_proposal(
     assert ejecucion.resultado == R.PROPUESTA
     accion = await session.get_one(AccionPropuesta, ejecucion.salida["accion_id"])
     assert accion.parametros["nuevo_inicio"] == "2030-03-05T19:00:00+00:00"
+
+
+# --- responder_faq ------------------------------------------------------------------------
+
+
+async def _con_faq(session: AsyncSession, agenda: Agenda) -> None:
+    await ingerir_documento(
+        session,
+        negocio_id=agenda.negocio.id,
+        fuente="politicas.md",
+        markdown="## Formas de pago\nAceptamos efectivo y tarjetas de débito y crédito.",
+        embedder=EmbedderHash(),
+    )
+
+
+async def test_faq_returns_chunks_with_their_source(session: AsyncSession) -> None:
+    agenda = await crear_agenda(session)
+    await _con_faq(session, agenda)
+    ctx = await _contexto(session, agenda, embedder=EmbedderHash())
+
+    ejecucion = await _ejecutar(ctx, "responder_faq", {"pregunta": "¿Aceptan tarjeta de crédito?"})
+
+    assert ejecucion.resultado == R.OK
+    [fragmento] = ejecucion.salida["fragmentos"]
+    assert fragmento["fuente"] == "politicas.md > Formas de pago"
+    assert "débito" in fragmento["texto"]
+    assert "cita la fuente" in ejecucion.salida["instruccion"]
+
+
+async def test_faq_without_results_tells_the_model_not_to_invent(session: AsyncSession) -> None:
+    agenda = await crear_agenda(session)
+    await _con_faq(session, agenda)
+    ctx = await _contexto(session, agenda, embedder=EmbedderHash())
+
+    ejecucion = await _ejecutar(ctx, "responder_faq", {"pregunta": "¿Tienen wifi gratis?"})
+
+    assert ejecucion.resultado == R.OK
+    assert ejecucion.salida["fragmentos"] == []
+    assert "no lo sabes" in ejecucion.salida["instruccion"]
+
+
+async def test_faq_uses_full_text_search_without_embedder(session: AsyncSession) -> None:
+    agenda = await crear_agenda(session)
+    await _con_faq(session, agenda)
+    ctx = await _contexto(session, agenda)  # embedder=None
+
+    ejecucion = await _ejecutar(ctx, "responder_faq", {"pregunta": "pago con tarjetas"})
+
+    assert [f["fuente"] for f in ejecucion.salida["fragmentos"]] == [
+        "politicas.md > Formas de pago"
+    ]
+
+
+async def test_faq_question_is_validated(session: AsyncSession) -> None:
+    ctx = await _contexto(session, await crear_agenda(session))
+
+    ejecucion = await _ejecutar(ctx, "responder_faq", {"pregunta": "?"})
+
+    assert ejecucion.resultado == R.ERROR_VALIDACION
