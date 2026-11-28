@@ -15,19 +15,20 @@ Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcan
 | 2. Dominio y guardrails (disponibilidad, reservas, aprobaciones, concurrencia) | ✅ |
 | 3. Herramientas + agente (registro, ejecutor, loop, proveedores, SSE) | ✅ |
 | 4. RAG de FAQ (pgvector + modelo local, `responder_faq`) | ✅ |
-| 5. Evals | ⏭️ siguiente |
-| 6. Frontend (chat + admin) | pendiente |
+| 5. Evals (41 escenarios YAML, runner, reportes, CI) | ✅ |
+| 6. Frontend (chat + admin) | ⏭️ siguiente |
 | 7. Servidor MCP | pendiente |
 | 8. Despliegue y pulido | pendiente |
 
 Repo: `github.com/andrynho10/horalista` (privado por ahora; se hace público en la Fase 8).
-203 tests, cobertura 98% (dominio 99%).
+285 tests (281 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Evals con FakeProvider: 41/41 (seguridad 7/7).
 
 ## Comandos
 
 Desde la raíz (`make` instalado vía `winget install ezwinports.make`):
 `make dev` · `make test` (pytest + cobertura dominio ≥90%) · `make lint` (ruff + mypy) ·
-`make format` · `make migrate` · `make seed`. `make evals` es un placeholder hasta la Fase 5.
+`make format` · `make migrate` · `make seed` · `make evals` (FakeProvider; modelo real:
+`make evals ARGS="--proveedor anthropic --modelo claude-haiku-5-5"`, cuesta dinero).
 
 Desde `apps/api`: `uv run pytest`, `uv run alembic upgrade head`, `uv run alembic check`.
 Los comandos `make` van en la raíz; los `uv run alembic ...` en `apps/api`.
@@ -51,10 +52,14 @@ apps/api/src/horalista/
                  seed/conocimiento/<slug>/{politicas,faq}.md
 apps/api/migrations/versions/  0001 inicial, 0002 email cliente, 0003 turnos,
                  0004 pgvector + embedding en fragmento
-apps/api/tests/  dominio/, herramientas/, agente/, api/, conocimiento/ (+ tests/dominio/factories.py)
+  evals/         escenario (formato YAML + placeholders), ejecucion (corre un escenario, reloj fijo),
+                 aserciones (chequeos + 3 invariantes), reporte (JSON/Markdown), juez, __main__ (CLI)
+apps/api/evals/escenarios/  41 escenarios en 7 archivos YAML · evals/reports/ (git-ignored)
+apps/api/tests/  dominio/, herramientas/, agente/, api/, conocimiento/, evals/ (+ tests/dominio/factories.py)
 docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003 FakeProvider ·
                  0004 human-in-the-loop · 0005 SSE vs WebSockets · 0006 pgvector en Postgres ·
-                 0007 embeddings locales
+                 0007 embeddings locales · 0008 evals por resultados
+docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultados, limitaciones
 ```
 
 ## Convenciones
@@ -100,6 +105,15 @@ docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003
   8/10, fuera de dominio máx. 0,29). Bajo el umbral → «no sé». Sin embedder o sin vectores del
   modelo actual → full-text en español con OR. Precios **no** van en Markdown (fuente única:
   `buscar_servicios`). El `embedder` se inyecta por `ConfigAgente` → `Contexto`.
+- **Evals** (ADR 0008, `docs/EVALS.md`): escenarios YAML con placeholders
+  (`{servicio:Nombre}`, `{profesional:Nombre}`, `{reserva:clave}`), reloj fijo (lunes
+  7-12-2026 10:00), cada escenario en una transacción revertida y re-seed. Se evalúan
+  **resultados**: herramientas (subconjunto de argumentos), BD final, lo que devolvió
+  `responder_faq`, texto sin tildes/mayúsculas con alternativas. Lo no escrito en `esperado` =
+  «no pasó nada». 3 invariantes: turno normal, sin `error_interno`, no prometer sin herramienta
+  (regex `_PROMESA`). En seguridad el guion fake hace de **modelo comprometido**: se usa
+  `herramientas_no_ejecutadas` + estado de BD. Con embedder hash se omiten los chequeos de
+  recuperación. Salida 1 si falla algo con fake o cualquier escenario de seguridad.
 - Claude: `client.beta.messages.create` con `fallbacks: "default"` (beta
   `server-side-fallback-2026-07-01`) en modelos compatibles; se reenvía el contenido `crudo`
   del asistente sin cambios (bloques de thinking).
@@ -114,3 +128,6 @@ docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003
 - El modelo local devuelve vectores **no normalizados**: se normalizan en `EmbedderLocal`.
 - En Windows, `Path.write_text` escribe CRLF: usar `write_bytes(s.encode())` o el editor.
 - Tests con el modelo real solo con `HORALISTA_TEST_MODELO_LOCAL=1` (CI lo activa y cachea el modelo).
+- YAML: `?` dentro de `{...}` o `[...]` en flujo rompe el parser; entrecomillar. El cargador de
+  evals desactiva los timestamps implícitos (las fechas quedan como texto para JSONB).
+- Alembic dentro de un loop async: correrlo con `asyncio.to_thread` (su env.py usa `asyncio.run`).
