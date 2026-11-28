@@ -1,5 +1,5 @@
 from collections.abc import Awaitable
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
@@ -91,7 +91,7 @@ async def test_two_professionals_can_be_booked_at_the_same_time(session: AsyncSe
 
 async def test_accepts_aware_datetimes_in_any_timezone(session: AsyncSession) -> None:
     agenda = await crear_agenda(session)
-    en_utc = en(MARTES, "10:00").astimezone(datetime.now().astimezone().tzinfo)
+    en_utc = en(MARTES, "10:00").astimezone(UTC)
 
     reserva = await reservar(session, agenda, en_utc)
 
