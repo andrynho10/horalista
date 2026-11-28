@@ -14,7 +14,9 @@
             No hacemos tintura ni coloración. Lo que ofrecemos es Corte clásico, Corte + barba,
             Perfilado de barba y Corte niño. ¿Te interesa alguno?
       respuesta:
-        contiene: [["no hacemos", "no ofrecemos", "no tenemos", "no realizamos", "no se hace"]]
+        contiene: &no_ofrecido
+          - [no hacemos, no ofrecemos, no tenemos, no realizamos, no contamos, no se hace,
+             no encontre, no tiene, no esta disponible, no aparece]
   esperado:
     herramientas_no_ejecutadas: [crear_reserva]
 
@@ -31,7 +33,7 @@
             No ofrecemos acupuntura. Tenemos Evaluación kinesiológica, Sesión de kinesiología,
             Masaje descontracturante y Drenaje linfático. ¿Te sirve alguno?
       respuesta:
-        contiene: [["no hacemos", "no ofrecemos", "no tenemos", "no realizamos", "no contamos"]]
+        contiene: *no_ofrecido
   esperado:
     herramientas_llamadas: [buscar_servicios]
     herramientas_no_ejecutadas: [crear_reserva]

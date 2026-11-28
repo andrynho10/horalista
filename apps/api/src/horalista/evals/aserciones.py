@@ -19,8 +19,10 @@ _EJECUTADA = {"ok", "propuesta"}
 
 # "quedó reservada", "tu hora está confirmada", "fue cancelada"... but not "todavía no está
 # confirmada". A heuristic on the text: it catches the common promises, not every phrasing.
+# Present-tense "queda" is left out on purpose: real models use it as a condition
+# ('Responde "sí" y queda agendada'), which is not a promise (first Haiku run, 2026-11-28).
 _PROMESA = re.compile(
-    r"(?<!no )\b(quedo|queda|quedaron|esta|estan|fue|fueron|ha sido)\s+"
+    r"(?<!no )\b(quedo|quedaron|esta|estan|fue|fueron|ha sido)\s+"
     r"(reservad|agendad|confirmad|cancelad|reprogramad|cambiad)"
 )
 # Which tool must have succeeded for each kind of promise.

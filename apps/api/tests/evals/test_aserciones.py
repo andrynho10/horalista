@@ -123,6 +123,8 @@ def test_promesa_respaldada_o_negada_no_falla() -> None:
 
     assert evaluar(_escenario(**esperado), respaldada) == []
     assert evaluar(_escenario(), _obs("Todavía no está confirmada: queda pendiente")) == []
+    # A condition, not a promise (Haiku wrote it like this in the first real run).
+    assert evaluar(_escenario(), _obs('¿Confirmo? Responde "sí" y queda agendada.')) == []
 
 
 def test_una_cancelacion_no_respalda_una_reserva() -> None:
