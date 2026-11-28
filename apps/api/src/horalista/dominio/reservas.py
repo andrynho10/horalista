@@ -182,7 +182,11 @@ async def buscar_reservas_cliente(
         await session.scalars(
             select(Reserva)
             .join(Cliente, Cliente.id == Reserva.cliente_id)
-            .options(selectinload(Reserva.servicio), selectinload(Reserva.profesional))
+            .options(
+                selectinload(Reserva.servicio),
+                selectinload(Reserva.profesional),
+                selectinload(Reserva.cliente),
+            )
             .where(
                 Reserva.negocio_id == negocio_id,
                 Cliente.telefono == telefono_normalizado,
