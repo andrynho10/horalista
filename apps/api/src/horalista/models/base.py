@@ -25,14 +25,14 @@ class CreatedAtMixin:
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
-def str_enum(enum_cls: type[StrEnum], name: str) -> Enum:
+def str_enum(enum_cls: type[StrEnum], name: str, length: int = 20) -> Enum:
     """Store enums as VARCHAR + CHECK instead of a native PG enum: easier to evolve."""
     return Enum(
         enum_cls,
         name=name,
         native_enum=False,
         create_constraint=True,
-        length=20,
+        length=length,
         values_callable=lambda e: [member.value for member in e],
     )
 
@@ -65,6 +65,25 @@ class EstadoConversacion(StrEnum):
 class RolMensaje(StrEnum):
     USUARIO = "usuario"
     ASISTENTE = "asistente"
+
+
+class ResultadoTurno(StrEnum):
+    EN_CURSO = "en_curso"
+    COMPLETADO = "completado"
+    LIMITE_PASOS = "limite_pasos"
+    TIMEOUT = "timeout"
+    ERROR_PROVEEDOR = "error_proveedor"
+    RECHAZO_MODELO = "rechazo_modelo"
+    ESCALADA = "escalada"  # conversation already handed to a human; no model call
+
+
+class ResultadoHerramienta(StrEnum):
+    OK = "ok"
+    ERROR_VALIDACION = "error_validacion"  # arguments did not match the schema
+    BLOQUEADA = "bloqueada"  # a guardrail said no
+    REQUIERE_CONFIRMACION = "requiere_confirmacion"  # summary shown, waiting for the customer
+    PROPUESTA = "propuesta"  # stored as an AccionPropuesta for a human
+    ERROR_INTERNO = "error_interno"  # a bug; nothing was changed
 
 
 class EstadoAccion(StrEnum):

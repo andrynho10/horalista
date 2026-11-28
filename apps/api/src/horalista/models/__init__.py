@@ -8,10 +8,12 @@ from horalista.models.base import (
     EstadoConversacion,
     EstadoReserva,
     Origen,
+    ResultadoHerramienta,
+    ResultadoTurno,
     RolMensaje,
 )
 from horalista.models.conocimiento import Documento, Fragmento
-from horalista.models.conversacion import Conversacion, Mensaje, ToolCall
+from horalista.models.conversacion import Conversacion, Mensaje, ToolCall, TurnoAgente
 from horalista.models.negocio import Horario, Negocio, Profesional, Servicio, profesional_servicio
 
 __all__ = [
@@ -32,8 +34,11 @@ __all__ = [
     "Origen",
     "Profesional",
     "Reserva",
+    "ResultadoHerramienta",
+    "ResultadoTurno",
     "RolMensaje",
     "Servicio",
     "ToolCall",
+    "TurnoAgente",
     "profesional_servicio",
 ]
