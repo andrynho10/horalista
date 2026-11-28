@@ -10,6 +10,7 @@ do not fail: they measure the model, and the report explains them.
 
 import argparse
 import asyncio
+import os
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -111,6 +112,15 @@ async def correr_escenario(
             await transaccion.rollback()
 
 
+def falta_credencial(settings: Settings, args: argparse.Namespace) -> str | None:
+    """Fail before any scenario runs, instead of 41 identical authentication errors."""
+    usa_claude = args.proveedor == "anthropic" or args.juez
+    tiene = settings.anthropic_api_key or os.environ.get("ANTHROPIC_API_KEY")
+    if usa_claude and not tiene:
+        return "Falta ANTHROPIC_API_KEY (en .env o en el entorno). No se corrió nada."
+    return None
+
+
 def _proveedor(settings: Settings, args: argparse.Namespace) -> LLMProvider | None:
     if args.proveedor == "fake":
         return None  # each scenario plays its own script
@@ -128,6 +138,9 @@ async def correr(argv: Sequence[str] | None = None) -> int:
         print("No hay escenarios que correr con esos filtros.")
         return 2
 
+    if falta := falta_credencial(settings, args):
+        print(falta)
+        return 2
     proveedor = _proveedor(settings, args)
     if args.embeddings:
         settings = settings.model_copy(update={"embeddings_provider": args.embeddings})

@@ -19,6 +19,7 @@ from horalista.evals.__main__ import (
     codigo_de_salida,
     correr,
     correr_escenario,
+    falta_credencial,
     seleccionar,
 )
 from horalista.evals.ejecucion import Observacion, TurnoObservado
@@ -249,3 +250,12 @@ async def test_juez(respuesta: str, esperado: Juicio | None) -> None:
 
 async def test_juez_caido_no_rompe_nada() -> None:
     assert await juzgar(_ProveedorCaido(), Observacion(turnos=[_turno(1, None)])) is None
+
+
+def test_sin_credenciales_no_corre_nada(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    settings = get_settings().model_copy(update={"anthropic_api_key": None})
+
+    assert falta_credencial(settings, _argumentos(["--proveedor", "anthropic"])) is not None
+    assert falta_credencial(settings, _argumentos(["--juez"])) is not None
+    assert falta_credencial(settings, _argumentos([])) is None
