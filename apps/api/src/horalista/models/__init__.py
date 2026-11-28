@@ -1,5 +1,6 @@
 """All ORM models. Importing this package registers every table in Base.metadata."""
 
+from horalista.models.administrador import Administrador
 from horalista.models.agenda import TELEFONO_CL_REGEX, AccionPropuesta, Cliente, Reserva
 from horalista.models.base import (
     Base,
@@ -19,6 +20,7 @@ from horalista.models.negocio import Horario, Negocio, Profesional, Servicio, pr
 __all__ = [
     "TELEFONO_CL_REGEX",
     "AccionPropuesta",
+    "Administrador",
     "Base",
     "Canal",
     "Cliente",

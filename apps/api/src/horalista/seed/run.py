@@ -5,16 +5,19 @@ Run with: uv run python -m horalista.seed.run
 
 import asyncio
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from horalista.api.auth import hashear
 from horalista.config import TIMEZONE, get_settings
 from horalista.conocimiento.embeddings import Embedder, crear_embedder
 from horalista.conocimiento.ingesta import ingerir_directorio
 from horalista.db import SessionFactory
 from horalista.models import (
+    Administrador,
     Cliente,
     Horario,
     Negocio,
@@ -92,6 +95,10 @@ async def _sembrar_negocio(session: AsyncSession, seed: NegocioSeed, lunes: date
         tel: Cliente(negocio=negocio, nombre=nombre, telefono=tel) for nombre, tel in seed.clientes
     }
     session.add_all(clientes.values())
+    if seed.admin_usuario:
+        session.add(
+            Administrador(negocio=negocio, usuario=seed.admin_usuario, password_hash=_hash_demo())
+        )
 
     for r in seed.reservas:
         servicio = servicios[r.servicio]
@@ -109,6 +116,12 @@ async def _sembrar_negocio(session: AsyncSession, seed: NegocioSeed, lunes: date
         )
     await session.flush()
     return negocio
+
+
+@lru_cache
+def _hash_demo() -> str:
+    # Argon2 is slow on purpose (~50 ms); the evals re-seed for every scenario, so hash once.
+    return hashear(get_settings().admin_demo_password.get_secret_value())
 
 
 async def main() -> None:

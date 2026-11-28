@@ -6,20 +6,24 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from horalista import logs
+from horalista.api.admin import router as router_admin
 from horalista.api.conversaciones import router as router_chat
-from horalista.config import get_settings
+from horalista.config import get_settings, validar_produccion
 from horalista.db import get_session
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    logs.configurar_logs(get_settings().log_level)
+    settings = get_settings()
+    validar_produccion(settings)
+    logs.configurar_logs(settings.log_level)
     yield
 
 
@@ -30,6 +34,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(router_chat)
+app.include_router(router_admin)
+# The web app calls the API through its own /api proxy (same origin), so CORS only matters for
+# direct calls from an allowed origin. Credentials allowed for the admin cookie.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 

@@ -51,6 +51,7 @@ class NegocioSeed:
     telefono: str
     servicios: list[ServicioSeed]
     profesionales: list[ProfesionalSeed]
+    admin_usuario: str = ""  # login for the admin panel (password: ADMIN_DEMO_PASSWORD)
     clientes: list[tuple[str, str]] = field(default_factory=list)  # (nombre, telefono)
     reservas: list[ReservaSeed] = field(default_factory=list)
 
@@ -72,6 +73,7 @@ BARBERIA = NegocioSeed(
     direccion="Av. Los Leones 1180, local 4",
     comuna="Providencia",
     telefono="+56900000100",
+    admin_usuario="donpepe",
     servicios=[
         ServicioSeed(
             "corte", "Corte clásico", "Corte a tijera o máquina, lavado incluido.", 30, 10000
@@ -120,6 +122,7 @@ KINE = NegocioSeed(
     direccion="Av. Irarrázaval 3021, oficina 502",
     comuna="Ñuñoa",
     telefono="+56900000200",
+    admin_usuario="kineandes",
     servicios=[
         ServicioSeed(
             "evaluacion",

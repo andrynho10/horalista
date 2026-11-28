@@ -15,10 +15,16 @@ NombreProveedor = Literal["fake", "anthropic", "openai", "ollama"]
 Esfuerzo = Literal["low", "medium", "high", "xhigh", "max"]
 # local = multilingual model on CPU; hash = word overlap only (tests); none = full-text search.
 NombreEmbeddings = Literal["local", "hash", "none"]
+SECRETO_DESARROLLO = "solo-para-desarrollo-cambiar-en-produccion"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=(".env", "../../.env"), extra="ignore")
+    # env_ignore_empty: Docker Compose and copied .env files pass unset variables as "". Without
+    # it, an empty SESSION_SECRET would sign cookies with an empty key and an empty
+    # ADMIN_DEMO_PASSWORD would become the demo password.
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../../.env"), extra="ignore", env_ignore_empty=True
+    )
 
     database_url: str = "postgresql+asyncpg://horalista:horalista@localhost:5432/horalista"
     test_database_url: str = (
@@ -47,10 +53,31 @@ class Settings(BaseSettings):
     # --- FAQ retrieval (RAG) ---
     embeddings_provider: NombreEmbeddings = "local"
 
+    # --- Admin panel and web ---
+    # Signs the admin session cookie. Must be set to a long random value outside development.
+    session_secret: SecretStr = SecretStr(SECRETO_DESARROLLO)
+    sesion_horas: int = 8
+    # Secure cookies need HTTPS; off for http://localhost.
+    cookie_secure: bool = False
+    # Browser origins allowed to call the API directly (the web app proxies /api in practice).
+    cors_origins: list[str] = ["http://localhost:3000"]
+    # Password of the demo admin users created by the seed (fictional demo, see README).
+    admin_demo_password: SecretStr = SecretStr("demo1234")
+
     # --- Agent limits ---
     agente_max_pasos: int = 6
     agente_timeout_s: float = 90.0
     agente_turnos_historial: int = 10
+
+
+def validar_produccion(settings: Settings) -> None:
+    """Refuse to start in production with the development secret or insecure cookies."""
+    if settings.app_env != "production":
+        return
+    if settings.session_secret.get_secret_value() == SECRETO_DESARROLLO:
+        raise RuntimeError("SESSION_SECRET must be set in production.")
+    if not settings.cookie_secure:
+        raise RuntimeError("COOKIE_SECURE must be true in production (HTTPS).")
 
 
 @lru_cache
