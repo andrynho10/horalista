@@ -16,12 +16,13 @@ Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcan
 | 3. Herramientas + agente (registro, ejecutor, loop, proveedores, SSE) | ✅ |
 | 4. RAG de FAQ (pgvector + modelo local, `responder_faq`) | ✅ |
 | 5. Evals (41 escenarios YAML, runner, reportes, CI) | ✅ |
-| 6. Frontend (chat + admin) | ⏭️ siguiente |
-| 7. Servidor MCP | pendiente |
+| 6. Frontend (chat + admin, auth, Docker web) | ✅ |
+| 7. Servidor MCP | ⏭️ siguiente |
 | 8. Despliegue y pulido | pendiente |
 
 Repo: `github.com/andrynho10/horalista` (privado por ahora; se hace público en la Fase 8).
-285 tests (281 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Evals con FakeProvider: 41/41 (seguridad 7/7).
+Backend: 306 tests (302 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Web: 9
+tests (Vitest). Evals con FakeProvider: 41/41 (seguridad 7/7).
 
 ## Comandos
 
@@ -33,6 +34,13 @@ Desde la raíz (`make` instalado vía `winget install ezwinports.make`):
 Desde `apps/api`: `uv run pytest`, `uv run alembic upgrade head`, `uv run alembic check`.
 Los comandos `make` van en la raíz; los `uv run alembic ...` en `apps/api`.
 
+Desde `apps/web`: `npm run dev` (puerto 3000, reenvía `/api/*` a :8000) · `npm test` ·
+`npm run lint` · `npm run typecheck` · `npm run build`. Tipos de la API: en `apps/api`
+`uv run python -m horalista.openapi ../web/openapi.json`, luego en `apps/web` `npm run gen:api`
+(CI falla si quedan desactualizados). `docker compose up --build` levanta db + api + web.
+En PowerShell, tras instalar Node, refrescar PATH:
+`$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")`.
+
 Windows: Docker Desktop debe estar abierto. Si no arranca por un socket bloqueado en
 `%LOCALAPPDATA%\docker-secrets-engine`, ver el historial (se resolvió renombrando la carpeta).
 
@@ -41,24 +49,29 @@ Windows: Docker Desktop debe estar abierto. Si no arranca por un socket bloquead
 ```
 apps/api/src/horalista/
   config.py, db.py, main.py, logs.py
-  models/        ORM (negocio, agenda, conversacion, conocimiento, base con enums)
+  metricas.py    métricas del panel en SQL (percentile_cont); openapi.py exporta el esquema
+  models/        ORM (negocio, agenda, conversacion, conocimiento, administrador, base con enums)
   dominio/       reglas de negocio puras: catalogo, disponibilidad, reservas, aprobaciones,
                  telefono, tiempo, errores. No sabe nada de HTTP ni de IA.
   herramientas/  base (Herramienta, Contexto, Riesgo), catalogo (8 tools), ejecutor (guardrails)
   agente/        tipos neutrales, prompt, loop, costos, proveedores/{fake,claude,openai_compatible,fabrica}
   conocimiento/  RAG: fragmentar (Markdown por `## `), embeddings (Local/Hash), ingesta, busqueda
-  api/           deps, conversaciones (endpoints del chat + SSE)
+  api/           deps, conversaciones (chat + SSE), auth (Argon2 + cookie firmada), admin (/admin/*)
   seed/          datos ficticios: Barbería Don Pepe (Providencia), Kine Andes (Ñuñoa);
                  seed/conocimiento/<slug>/{politicas,faq}.md
 apps/api/migrations/versions/  0001 inicial, 0002 email cliente, 0003 turnos,
-                 0004 pgvector + embedding en fragmento
+                 0004 pgvector + embedding en fragmento, 0005 administradores
   evals/         escenario (formato YAML + placeholders), ejecucion (corre un escenario, reloj fijo),
                  aserciones (chequeos + 3 invariantes), reporte (JSON/Markdown), juez, __main__ (CLI)
 apps/api/evals/escenarios/  41 escenarios en 7 archivos YAML · evals/reports/ (git-ignored)
 apps/api/tests/  dominio/, herramientas/, agente/, api/, conocimiento/, evals/ (+ tests/dominio/factories.py)
+apps/web/         Next.js 16: src/app/{page, chat/[negocio], admin/login, admin/(panel)/{page,agenda,
+                 conversaciones,conversaciones/[id],acciones}}, src/components/{chat,estado},
+                 src/lib/{api (openapi-fetch), api-schema.ts (generado), sse, formato} + tests,
+                 openapi.json (generado y commiteado), Dockerfile (standalone)
 docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003 FakeProvider ·
                  0004 human-in-the-loop · 0005 SSE vs WebSockets · 0006 pgvector en Postgres ·
-                 0007 embeddings locales · 0008 evals por resultados
+                 0007 embeddings locales · 0008 evals por resultados · 0009 auth admin + proxy
 docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultados, limitaciones
 ```
 
@@ -114,6 +127,14 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
   (regex `_PROMESA`). En seguridad el guion fake hace de **modelo comprometido**: se usa
   `herramientas_no_ejecutadas` + estado de BD. Con embedder hash se omiten los chequeos de
   recuperación. Salida 1 si falla algo con fake o cualquier escenario de seguridad.
+- **Web (ADR 0009):** Next.js **16** (el enunciado decía 15; 16 es la versión vigente y 15 solo
+  recibe backports). El navegador solo habla con Next, que reenvía `/api/*` a FastAPI
+  (`rewrites`, se resuelven **al compilar**: `API_URL` es build arg). Cookie de sesión firmada
+  con itsdangerous (`SESSION_SECRET`), httpOnly, SameSite=Lax, Secure en producción; la API no
+  arranca en producción con el secreto por defecto o sin cookie segura. Argon2id con hash falso
+  si el usuario no existe (sin enumeración por tiempo). Todo `/admin` usa `admin.negocio_id`;
+  lo de otro negocio da 404. Sin CSRF token (SameSite + solo POST cambian estado). Sin rate
+  limit en login (Fase 8). Métricas sin datos → `null` («—», «desconocido»), nunca 0.
 - Claude: `client.beta.messages.create` con `fallbacks: "default"` (beta
   `server-side-fallback-2026-07-01`) en modelos compatibles; se reenvía el contenido `crudo`
   del asistente sin cambios (bloques de thinking).
@@ -130,4 +151,11 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
 - Tests con el modelo real solo con `HORALISTA_TEST_MODELO_LOCAL=1` (CI lo activa y cachea el modelo).
 - YAML: `?` dentro de `{...}` o `[...]` en flujo rompe el parser; entrecomillar. El cargador de
   evals desactiva los timestamps implícitos (las fechas quedan como texto para JSONB).
+- `Settings` usa `env_ignore_empty=True`: un `SESSION_SECRET=` vacío firmaría cookies con clave
+  vacía (y producción lo aceptaría). Test en `test_admin.py`.
+- Re-seed recrea los administradores: una cookie vieja apunta a un id inexistente → 401 (correcto).
+- ESLint de React 19 (`react-hooks/set-state-in-effect`): no llamar una función que hace setState
+  dentro de `useEffect`; usar `.then(...)` en el efecto y un contador `version` para recargar.
+- `apps/web/public` vacío no existe en un clon (git no guarda carpetas vacías): no copiarlo en
+  el Dockerfile.
 - Alembic dentro de un loop async: correrlo con `asyncio.to_thread` (su env.py usa `asyncio.run`).
