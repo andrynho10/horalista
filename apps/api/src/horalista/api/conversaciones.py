@@ -139,7 +139,10 @@ async def enviar_mensaje(
     return StreamingResponse(
         eventos(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        # no-transform: proxies must not compress the stream. Next.js gzips proxied responses
+        # and, to do so, held every event until the turn ended (found with a real model).
+        # X-Accel-Buffering: the same for nginx.
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
 

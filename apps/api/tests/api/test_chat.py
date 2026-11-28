@@ -76,6 +76,8 @@ async def test_message_streams_agent_events_and_is_stored(
 
     assert respuesta.status_code == 200
     assert respuesta.headers["content-type"].startswith("text/event-stream")
+    # Without no-transform the Next.js proxy gzips the stream and delivers it all at the end.
+    assert "no-transform" in respuesta.headers["cache-control"]
     eventos = list(_eventos(respuesta.text))
     assert [e for e, _ in eventos] == [
         "turno_inicio",
