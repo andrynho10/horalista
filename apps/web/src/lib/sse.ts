@@ -47,6 +47,13 @@ export function parsearFrame(frame: string): EventoAgente | null {
   }
 }
 
+/** The server answered with an error status before streaming (e.g. 404: conversation gone). */
+export class ErrorHttp extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+  }
+}
+
 /** POST a message and yield the agent's events as they arrive. */
 export async function* enviarMensaje(
   conversacionId: string,
@@ -60,7 +67,7 @@ export async function* enviarMensaje(
     signal,
   });
   if (!respuesta.ok || !respuesta.body) {
-    throw new Error(`HTTP ${respuesta.status}`);
+    throw new ErrorHttp(respuesta.status);
   }
   const lector = new LectorSSE();
   const decoder = new TextDecoder(); // stream: true keeps multi-byte characters (ñ, á) intact

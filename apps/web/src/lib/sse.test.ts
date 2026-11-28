@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LectorSSE, parsearFrame } from "./sse";
+import { enviarMensaje, ErrorHttp, LectorSSE, parsearFrame } from "./sse";
 
 describe("LectorSSE", () => {
   it("parses whole frames", () => {
@@ -36,5 +36,16 @@ describe("parsearFrame", () => {
     expect(parsearFrame('data: {"a": 1}')).toBeNull();
     expect(parsearFrame("event: x\ndata: {no json")).toBeNull();
     expect(parsearFrame(": comentario")).toBeNull();
+  });
+});
+
+describe("enviarMensaje", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("rejects with the HTTP status so the chat can explain a missing conversation", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 404 }));
+    const eventos = enviarMensaje("no-existe", "hola");
+    await expect(eventos.next()).rejects.toEqual(new ErrorHttp(404));
+    await expect(enviarMensaje("x", "y").next()).rejects.toHaveProperty("status", 404);
   });
 });

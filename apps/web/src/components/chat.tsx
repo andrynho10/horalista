@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 
 import { api, type Esquemas } from "@/lib/api";
 import { etiquetaHerramienta } from "@/lib/formato";
-import { enviarMensaje } from "@/lib/sse";
+import { enviarMensaje, ErrorHttp } from "@/lib/sse";
 
 type Negocio = Esquemas["NegocioPublico"];
 type Burbuja = { rol: "usuario" | "asistente"; texto: string };
@@ -102,14 +102,20 @@ export function Chat({ slug }: { slug: string }) {
     setMensajes((previos) => [...previos, { rol: "usuario", texto: contenido }]);
     try {
       for await (const e of enviarMensaje(conversacionId, contenido)) {
+        // Tools take milliseconds and a "pensando" event follows at once, so replacing the label
+        // on "pensando" made it flash unreadably. The last tool's label stays until the reply.
         if (e.tipo === "herramienta_inicio") setEstado(`${etiquetaHerramienta(e.datos.nombre)}…`);
-        else if (e.tipo === "pensando") setEstado("escribiendo…");
         else if (e.tipo === "mensaje")
           setMensajes((previos) => [...previos, { rol: "asistente", texto: e.datos.texto }]);
         else if (e.tipo === "error") setError(e.datos.mensaje);
       }
-    } catch {
-      setError("No pude enviar tu mensaje. Revisa tu conexión e inténtalo de nuevo.");
+    } catch (fallo) {
+      setError(
+        fallo instanceof ErrorHttp && fallo.status === 404
+          ? // The demo data was reset and this conversation no longer exists.
+            "Esta conversación ya no existe. Toca «Nueva conversación» para empezar otra."
+          : "No pude enviar tu mensaje. Revisa tu conexión e inténtalo de nuevo.",
+      );
     } finally {
       setEnviando(false);
       setEstado(null);
