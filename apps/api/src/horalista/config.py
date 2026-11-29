@@ -64,6 +64,11 @@ class Settings(BaseSettings):
     # Password of the demo admin users created by the seed (fictional demo, see README).
     admin_demo_password: SecretStr = SecretStr("demo1234")
 
+    # --- MCP server ---
+    # Slug of the business the MCP server acts for (or pass --negocio). Fixed per process: the
+    # model can never choose it.
+    mcp_negocio: str | None = None
+
     # --- Agent limits ---
     agente_max_pasos: int = 6
     agente_timeout_s: float = 90.0
