@@ -373,13 +373,41 @@ async def test_proposal_only_channel_never_runs_sensitive_tools(session: AsyncSe
     cancelacion = await _ejecutar(
         ctx, "cancelar_reserva", {"reserva_id": reserva.id, "telefono": TELEFONO}
     )
-    nueva = await _ejecutar(
-        ctx, "crear_reserva", _argumentos_reserva(agenda, inicio=en(MARTES, "12:00").isoformat())
-    )
+    argumentos = _argumentos_reserva(agenda, inicio=en(MARTES, "12:00").isoformat())
+    ensayo = await _ejecutar(ctx, "crear_reserva", argumentos)
+    reservas_tras_ensayo = await _reservas(session, agenda.negocio)
+    nueva = await _ejecutar(ctx, "crear_reserva", {**argumentos, "confirmado": True})
+    await session.refresh(reserva)  # the dry run's rolled-back savepoint expired it
 
     assert cancelacion.resultado == R.PROPUESTA
     assert reserva.estado == EstadoReserva.CONFIRMADA
-    assert nueva.resultado == R.OK  # write (not sensitive): runs directly
+    # Write (not sensitive): confirmado=false is still a dry run, true runs it at once (no
+    # later customer turn exists outside a chat).
+    assert ensayo.resultado == R.REQUIERE_CONFIRMACION
+    assert "martes 5 de marzo a las 12:00" in ensayo.salida["resumen"]
+    assert reservas_tras_ensayo == 1
+    assert nueva.resultado == R.OK
+    assert await _reservas(session, agenda.negocio) == 2
+
+
+async def test_proposal_only_channel_refuses_an_invalid_proposal(session: AsyncSession) -> None:
+    """The dry run before proposing: a wrong phone is refused, no proposal reaches the inbox."""
+    agenda = await crear_agenda(session)
+    reserva = await reservar(session, agenda, en(MARTES, "10:00"))
+    ctx = Contexto(
+        session=session,
+        negocio=agenda.negocio,
+        ahora=AHORA,
+        origen=Origen.MCP,
+        solo_propuestas_sensibles=True,
+    )
+
+    ejecucion = await _ejecutar(
+        ctx, "cancelar_reserva", {"reserva_id": reserva.id, "telefono": OTRO_TELEFONO}
+    )
+
+    assert ejecucion.resultado == R.BLOQUEADA
+    assert await session.scalar(select(func.count()).select_from(AccionPropuesta)) == 0
 
 
 async def test_escalation_marks_the_conversation(session: AsyncSession) -> None:

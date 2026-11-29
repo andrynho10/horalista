@@ -4,9 +4,9 @@ Order of checks for every call:
 1. the tool exists;
 2. the arguments match its schema (Pydantic);
 3. the phone number matches the one bound to the conversation;
-4. sensitive tools on proposal-only channels become a proposal;
+4. sensitive tools on proposal-only channels (MCP) are dry-run, then become a proposal;
 5. confirmable tools: first call returns a summary (dry run), second call needs the customer's
-   reply in between;
+   reply in between (outside a chat, only confirmado=true);
 6. the tool runs inside a savepoint: if anything fails, its changes are undone.
 
 It never raises: every outcome becomes an `Ejecucion` the model can read and react to.
@@ -97,6 +97,9 @@ async def _ejecutar(
         if herramienta.riesgo is Riesgo.SENSITIVE and ctx.solo_propuestas_sensibles:
             if herramienta.como_propuesta is None:
                 raise BloqueoGuardrail("no_disponible", f"'{nombre}' no está disponible aquí.")
+            # Dry run first: a wrong id or phone is refused now, instead of becoming a proposal
+            # that a person has to read and reject later.
+            await _ensayar(ctx, herramienta, entrada)
             return await _proponer(ctx, herramienta.como_propuesta(ctx, entrada))
         if herramienta.requiere_confirmacion:
             resumen = await _gestionar_confirmacion(ctx, herramienta, entrada)
@@ -148,11 +151,13 @@ async def _gestionar_confirmacion(
     ctx: Contexto, herramienta: Herramienta[Any, Any], entrada: Entrada
 ) -> str | None:
     """Return a summary to show (first call), or None when the call may run (confirmed)."""
-    conversacion = ctx.conversacion
-    if conversacion is None:
-        return None  # no chat customer to confirm with (e.g. MCP: the operator confirms)
     if not isinstance(entrada, EntradaConfirmable):
         raise TypeError(f"{herramienta.nombre} requiere confirmación pero su entrada no la admite")
+    conversacion = ctx.conversacion
+    if conversacion is None:
+        # Outside the chat (MCP) there is no later customer message to wait for: the MCP client
+        # asks its user before each call. The dry run the schema promises still applies.
+        return None if entrada.confirmado else await _ensayar(ctx, herramienta, entrada)
     argumentos = entrada.model_dump(mode="json", exclude={"confirmado"})
 
     if not entrada.confirmado:
