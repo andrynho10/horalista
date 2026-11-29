@@ -4,7 +4,7 @@
 > servicios pequeños en Chile (barberías, kinesiología, etc.). Es un **proyecto de portafolio**:
 > todos los negocios, personas y teléfonos son **ficticios**.
 
-**Status: work in progress (Phase 6 of 8: web app).** This README will be completed in the
+**Status: work in progress (Phase 7 of 8: MCP server).** This README will be completed in the
 final phase with architecture, eval results and deployment links.
 
 ## What exists today
@@ -17,6 +17,9 @@ final phase with architecture, eval results and deployment links.
   - `/admin`: the business panel. It has a weekly agenda per professional, conversations with
     the full trace of every tool call, approval of pending actions, and metrics.
   - TypeScript types are generated from the API's OpenAPI schema.
+- An MCP server (stdio, official Python SDK) that gives the business's staff the same booking
+  tools in Claude Desktop or any MCP client. Cancelling and rescheduling only create proposals
+  that the business approves in `/admin`.
 - PostgreSQL 16 + pgvector via Docker Compose.
 - Two fictional demo businesses: *Barbería Don Pepe* (Providencia) and *Kine Andes* (Ñuñoa).
   Admin demo users: `donpepe` and `kineandes`, password `demo1234`.
@@ -63,6 +66,57 @@ cd ../web && npm run gen:api
 
 `make dev | test | lint | seed | evals` wrap the backend commands. On Windows, install GNU make
 with `winget install ezwinports.make` (or run the commands directly).
+
+## Use it from Claude Desktop (MCP)
+
+The MCP server exposes the agent's tools to an MCP client, for **one business** chosen in the
+configuration: services, professionals, availability, a customer's bookings, FAQ answers with
+sources, and creating a booking (a dry run with `confirmado=false` first). Cancelling and
+rescheduling never run here: they become pending proposals in the admin inbox. Every call goes
+through the same validation and guardrails as the chat ([ADR 0010](docs/adr/0010-servidor-mcp.md)).
+
+The database must be running with the demo data (`docker compose up -d`). Then add this to
+Claude Desktop's `claude_desktop_config.json` (Settings → Developer → Edit Config) and restart
+it. Use the absolute path of your clone:
+
+```json
+{
+  "mcpServers": {
+    "horalista": {
+      "command": "uv",
+      "args": [
+        "--directory", "C:\\path\\to\\horalista\\apps\\api",
+        "run", "horalista-mcp", "--negocio", "barberia-don-pepe"
+      ]
+    }
+  }
+}
+```
+
+The server reads `DATABASE_URL` and `EMBEDDINGS_PROVIDER` from the repository's `.env`. If
+Claude Desktop cannot find `uv`, use its full path (`where uv` on Windows, `which uv` on macOS).
+Without a local Python, use the running API container instead:
+
+```json
+{
+  "mcpServers": {
+    "horalista": {
+      "command": "docker",
+      "args": [
+        "compose", "-f", "C:\\path\\to\\horalista\\docker-compose.yml",
+        "exec", "-T", "api", "horalista-mcp", "--negocio", "kine-andes"
+      ]
+    }
+  }
+}
+```
+
+With the barbershop, try *"¿Qué horas tiene Camila el martes en la tarde para un corte
+clásico?"* or *"Busca las reservas del +56900000001 y cancela la próxima"*, then approve the
+proposal in `/admin` → Por aprobar. The first FAQ question takes a few seconds while the local
+embedding model loads. To check the server without Claude Desktop, use the MCP Inspector:
+`npx @modelcontextprotocol/inspector uv --directory apps/api run horalista-mcp --negocio
+barberia-don-pepe`.
 
 ## License
 

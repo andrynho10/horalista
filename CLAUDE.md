@@ -7,7 +7,7 @@ guardrails, FastAPI, Next.js/TypeScript, Docker, CI/CD y despliegue real.
 Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcance va a
 «trabajo futuro», nunca queda a medias.
 
-## Estado (al 2026-11-28)
+## Estado (al 2026-11-29)
 
 | Fase | Estado |
 |---|---|
@@ -17,11 +17,11 @@ Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcan
 | 4. RAG de FAQ (pgvector + modelo local, `responder_faq`) | ✅ |
 | 5. Evals (41 escenarios YAML, runner, reportes, CI) | ✅ |
 | 6. Frontend (chat + admin, auth, Docker web) | ✅ |
-| 7. Servidor MCP | ⏭️ siguiente |
-| 8. Despliegue y pulido | pendiente |
+| 7. Servidor MCP (stdio, SDK oficial, mismo ejecutor) | ✅ |
+| 8. Despliegue y pulido | ⏭️ siguiente |
 
 Repo: `github.com/andrynho10/horalista` (privado por ahora; se hace público en la Fase 8).
-Backend: 306 tests (302 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Web: 9
+Backend: 318 tests (314 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Web: 10
 tests (Vitest). Evals con FakeProvider: 41/41 (seguridad 7/7).
 
 ## Comandos
@@ -35,7 +35,8 @@ Desde `apps/api`: `uv run pytest`, `uv run alembic upgrade head`, `uv run alembi
 Los comandos `make` van en la raíz; los `uv run alembic ...` en `apps/api`.
 
 Desde `apps/web`: `npm run dev` (puerto 3000, reenvía `/api/*` a :8000) · `npm test` ·
-`npm run lint` · `npm run typecheck` · `npm run build`. Tipos de la API: en `apps/api`
+`npm run lint` · `npm run typecheck` · `npm run build`. Servidor MCP (en `apps/api`):
+`uv run horalista-mcp --negocio barberia-don-pepe` (stdio; config de Claude Desktop en el README). Tipos de la API: en `apps/api`
 `uv run python -m horalista.openapi ../web/openapi.json`, luego en `apps/web` `npm run gen:api`
 (CI falla si quedan desactualizados). `docker compose up --build` levanta db + api + web.
 En PowerShell, tras instalar Node, refrescar PATH:
@@ -57,6 +58,8 @@ apps/api/src/horalista/
   agente/        tipos neutrales, prompt, loop, costos, proveedores/{fake,claude,openai_compatible,fabrica}
   conocimiento/  RAG: fragmentar (Markdown por `## `), embeddings (Local/Hash), ingesta, busqueda
   api/           deps, conversaciones (chat + SSE), auth (Argon2 + cookie firmada), admin (/admin/*)
+  servidor_mcp/  servidor (Server de bajo nivel: tools/list + tools/call sobre el mismo ejecutor),
+                 __main__ (CLI `horalista-mcp`, stdio, logs a stderr)
   seed/          datos ficticios: Barbería Don Pepe (Providencia), Kine Andes (Ñuñoa);
                  seed/conocimiento/<slug>/{politicas,faq}.md
 apps/api/migrations/versions/  0001 inicial, 0002 email cliente, 0003 turnos,
@@ -64,14 +67,15 @@ apps/api/migrations/versions/  0001 inicial, 0002 email cliente, 0003 turnos,
   evals/         escenario (formato YAML + placeholders), ejecucion (corre un escenario, reloj fijo),
                  aserciones (chequeos + 3 invariantes), reporte (JSON/Markdown), juez, __main__ (CLI)
 apps/api/evals/escenarios/  41 escenarios en 7 archivos YAML · evals/reports/ (git-ignored)
-apps/api/tests/  dominio/, herramientas/, agente/, api/, conocimiento/, evals/ (+ tests/dominio/factories.py)
+apps/api/tests/  dominio/, herramientas/, agente/, api/, conocimiento/, evals/, servidor_mcp/
+                 (+ tests/dominio/factories.py)
 apps/web/         Next.js 16: src/app/{page, chat/[negocio], admin/login, admin/(panel)/{page,agenda,
                  conversaciones,conversaciones/[id],acciones}}, src/components/{chat,estado},
                  src/lib/{api (openapi-fetch), api-schema.ts (generado), sse, formato} + tests,
                  openapi.json (generado y commiteado), Dockerfile (standalone)
 docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003 FakeProvider ·
                  0004 human-in-the-loop · 0005 SSE vs WebSockets · 0006 pgvector en Postgres ·
-                 0007 embeddings locales · 0008 evals por resultados · 0009 auth admin + proxy
+                 0007 embeddings locales · 0008 evals por resultados · 0009 auth admin + proxy · 0010 servidor MCP
 docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultados, limitaciones
 ```
 
@@ -135,6 +139,15 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
   si el usuario no existe (sin enumeración por tiempo). Todo `/admin` usa `admin.negocio_id`;
   lo de otro negocio da 404. Sin CSRF token (SameSite + solo POST cambian estado). Sin rate
   limit en login (Fase 8). Métricas sin datos → `null` («—», «desconocido»), nunca 0.
+- **MCP (ADR 0010):** para el **personal del negocio**, no para clientes. Un proceso por negocio
+  (`--negocio` o `MCP_NEGOCIO`, validado al arrancar). Mismos esquemas y mismo
+  `ejecutar_herramienta` (registro filtrado: sin `escalar_a_humano`, ver `SOLO_CHAT`).
+  `origen=MCP`, `solo_propuestas_sensibles=True`: cancelar/reprogramar hacen **ensayo** (id o
+  teléfono malos se rechazan) y luego quedan como `AccionPropuesta` sin conversación. Sin
+  conversación, `confirmado=false` = ensayo con resumen, `true` = ejecuta (no hay turno
+  posterior; el cliente MCP pide permiso). Errores = resultado con `isError`, no error de
+  protocolo. Una transacción por llamada. Anotaciones `readOnlyHint`/`destructiveHint` son solo
+  pistas. No se guarda en `tool_call` (solo log `mcp_tool_call`).
 - Claude: `client.beta.messages.create` con `fallbacks: "default"` (beta
   `server-side-fallback-2026-07-01`) en modelos compatibles; se reenvía el contenido `crudo`
   del asistente sin cambios (bloques de thinking).
@@ -164,3 +177,9 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
 - `apps/web/public` vacío no existe en un clon (git no guarda carpetas vacías): no copiarlo en
   el Dockerfile.
 - Alembic dentro de un loop async: correrlo con `asyncio.to_thread` (su env.py usa `asyncio.run`).
+- MCP stdio: stdout es el protocolo. Nada de `print`; los logs van a stderr (`StreamHandler`).
+- El `Client` de MCP (anyio) no puede vivir en un fixture de pytest-asyncio (setup y teardown en
+  tareas distintas → «exit cancel scope in a different task»): usar `async with` en el test.
+- `StdioServerParameters` pasa un entorno mínimo al subproceso: reenviar las `COVERAGE_*` para que
+  `patch = ["subprocess"]` (pyproject) mida el proceso.
+- El primer `responder_faq` por MCP tarda ~6 s (carga el modelo local); después, milisegundos.
