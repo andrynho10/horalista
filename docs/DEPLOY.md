@@ -134,8 +134,27 @@ Web (Vercel): `API_URL` (set at build time) and `PROXY_SECRET`.
   data is fictional and is reset on every start.
 - **The per-visitor limit trusts Vercel's `X-Forwarded-For`.** Vercel sets that header itself.
   On another host in front of the web app, check how it handles it.
-- **Not verified yet:**
-  - The first real deploy (the steps above are the plan). Until it is done, the README does not
-    show a demo link.
-  - Vercel's limits on proxied streams. The turns are short (3–10 s); check the streaming item of
-    the list above on the first deploy.
+- **Direct calls to the API skip the per-visitor count.** The per-visitor count relies on the
+  web app, which sends the visitor's IP with the shared secret. A request sent straight to Render
+  is counted by the address the API sees, and on Render that is one of a few internal proxy
+  addresses that rotate. So such a caller gets roughly a few times the per-visitor limit. The
+  daily total (`DEMO_MENSAJES_TOTAL_DIA`) still caps the cost for everyone.
+
+## First deploy (2026-12-01)
+
+What was checked on the live URLs:
+- **Chat with Claude Haiku.** A complete booking through the web app took 3 turns: availability,
+  then the summary, then «sí». The booking appeared in the panel, made by the agent. The turns
+  cost US$ 0.0017, 0.0012 and 0.0013.
+- **Streaming through Vercel.** The events arrived as they happened (0.95 s, 2.46 s, 3.38 s,
+  5.02 s, 6.19 s in the first turn), not all at the end, and without gzip.
+- **Admin login through Vercel.** The cookie arrives with `HttpOnly; Secure; SameSite=lax`.
+  Logging in without a session, or with a wrong password, gives 401.
+- **The proxy secret matches on both sides.** Wrong logins through Vercel were all counted
+  against the visitor's own IP, and the eleventh got 429.
+- **A 502 on the first deploy.** One login during the first deploy got a 502. Render deployed the
+  same commit twice: once when the Blueprint was created, and once more when its CI passed. The
+  request arrived while the old instance was shutting down. Every request since then has
+  succeeded.
+
+Not checked: cancelling a booking with less than 24 h to go. It works locally and in the evals.

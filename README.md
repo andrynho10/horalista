@@ -24,7 +24,10 @@ enforced in code and tested, and the agent is measured with evals.
 
 ## Demo
 
-- **Live demo:** not deployed yet. The deployment is prepared ([docs/DEPLOY.md](docs/DEPLOY.md)).
+- **Live demo:** https://horalista-six.vercel.app (chat: [Barbería Don Pepe](https://horalista-six.vercel.app/chat/barberia-don-pepe),
+  [Kine Andes](https://horalista-six.vercel.app/chat/kine-andes)). It runs on Claude Haiku with
+  daily limits. After 15 idle minutes the API sleeps, so the first message can take about a
+  minute, and every start reloads the demo data. How it is deployed: [docs/DEPLOY.md](docs/DEPLOY.md).
 - **GIF:** placeholder `docs/demo.gif`, to be recorded after the deploy. To record it on
   Windows, install ScreenToGif:
 

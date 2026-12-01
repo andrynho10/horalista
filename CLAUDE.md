@@ -18,7 +18,7 @@ Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcan
 | 5. Evals (41 escenarios YAML, runner, reportes, CI) | ✅ |
 | 6. Frontend (chat + admin, auth, Docker web) | ✅ |
 | 7. Servidor MCP (stdio, SDK oficial, mismo ejecutor) | ✅ |
-| 8. Despliegue y pulido (límites demo, config prod, docs) | 🟡 código y docs listos; falta el despliegue real (cuentas del usuario) |
+| 8. Despliegue y pulido (límites demo, config prod, docs) | ✅ desplegado 2026-12-01 |
 
 Repo: `github.com/andrynho10/horalista` (privado por ahora; se hace público en la Fase 8).
 Backend: 331 tests (327 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Web: 12
@@ -200,6 +200,10 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
   usuario `app` ve «Permission denied» en la caché de HF.
 - `npx prettier` no es dependencia de `apps/web`: npx lo descarga y reformatea a 80 columnas.
   No usarlo; el estilo lo fija ESLint.
+- Render despliega dos veces el primer commit (Blueprint + `checksPass` al terminar el CI): un
+  request justo en el cambio de instancia puede dar 502 en Vercel. No es un bug.
+- Llamadas directas a Render (sin Vercel) se cuentan por la IP interna de su proxy, que rota
+  entre varias: el límite por visitante no las ata bien; el tope total diario sí.
 - Next 16: `proxy.ts` (antes middleware) puede agregar headers a la petición y llegan a los
   destinos de `rewrites` (`NextResponse.next({ request: { headers } })`).
 
