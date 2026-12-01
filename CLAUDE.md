@@ -7,7 +7,7 @@ guardrails, FastAPI, Next.js/TypeScript, Docker, CI/CD y despliegue real.
 Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcance va a
 «trabajo futuro», nunca queda a medias.
 
-## Estado (al 2026-11-29)
+## Estado (al 2026-12-01)
 
 | Fase | Estado |
 |---|---|
@@ -18,10 +18,10 @@ Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcan
 | 5. Evals (41 escenarios YAML, runner, reportes, CI) | ✅ |
 | 6. Frontend (chat + admin, auth, Docker web) | ✅ |
 | 7. Servidor MCP (stdio, SDK oficial, mismo ejecutor) | ✅ |
-| 8. Despliegue y pulido | ⏭️ siguiente |
+| 8. Despliegue y pulido (límites demo, config prod, docs) | 🟡 código y docs listos; falta el despliegue real (cuentas del usuario) |
 
 Repo: `github.com/andrynho10/horalista` (privado por ahora; se hace público en la Fase 8).
-Backend: 318 tests (314 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Web: 10
+Backend: 331 tests (327 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Web: 12
 tests (Vitest). Evals con FakeProvider: 41/41 (seguridad 7/7).
 
 ## Comandos
@@ -49,12 +49,13 @@ Windows: Docker Desktop debe estar abierto. Si no arranca por un socket bloquead
 
 ```
 apps/api/src/horalista/
-  config.py, db.py, main.py, logs.py
+  config.py (+ url_asyncpg para Neon), db.py, main.py, logs.py
+  limites.py     contadores de la demo (upsert en contador_uso), IP del visitante vía proxy
   metricas.py    métricas del panel en SQL (percentile_cont); openapi.py exporta el esquema
   models/        ORM (negocio, agenda, conversacion, conocimiento, administrador, base con enums)
   dominio/       reglas de negocio puras: catalogo, disponibilidad, reservas, aprobaciones,
                  telefono, tiempo, errores. No sabe nada de HTTP ni de IA.
-  herramientas/  base (Herramienta, Contexto, Riesgo), catalogo (8 tools), ejecutor (guardrails)
+  herramientas/  base (Herramienta, Contexto, Riesgo), catalogo (9 tools), ejecutor (guardrails)
   agente/        tipos neutrales, prompt, loop, costos, proveedores/{fake,claude,openai_compatible,fabrica}
   conocimiento/  RAG: fragmentar (Markdown por `## `), embeddings (Local/Hash), ingesta, busqueda
   api/           deps, conversaciones (chat + SSE), auth (Argon2 + cookie firmada), admin (/admin/*)
@@ -63,7 +64,8 @@ apps/api/src/horalista/
   seed/          datos ficticios: Barbería Don Pepe (Providencia), Kine Andes (Ñuñoa);
                  seed/conocimiento/<slug>/{politicas,faq}.md
 apps/api/migrations/versions/  0001 inicial, 0002 email cliente, 0003 turnos,
-                 0004 pgvector + embedding en fragmento, 0005 administradores
+                 0004 pgvector + embedding en fragmento, 0005 administradores,
+                 0006 contador_uso
   evals/         escenario (formato YAML + placeholders), ejecucion (corre un escenario, reloj fijo),
                  aserciones (chequeos + 3 invariantes), reporte (JSON/Markdown), juez, __main__ (CLI)
 apps/api/evals/escenarios/  41 escenarios en 7 archivos YAML · evals/reports/ (git-ignored)
@@ -76,6 +78,9 @@ apps/web/         Next.js 16: src/app/{page, chat/[negocio], admin/login, admin/
 docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003 FakeProvider ·
                  0004 human-in-the-loop · 0005 SSE vs WebSockets · 0006 pgvector en Postgres ·
                  0007 embeddings locales · 0008 evals por resultados · 0009 auth admin + proxy · 0010 servidor MCP
+docs/DEPLOY.md (pasos y variables, lista manual) · ARCHITECTURE.md (Mermaid)
+render.yaml      Blueprint de la API (Render, plan free, autoDeployTrigger: checksPass)
+apps/api/scripts/start.sh  migra, re-siembra y sirve (Compose y Render); imagen corre como `app`
 docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultados, limitaciones
 ```
 
@@ -137,8 +142,8 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
   con itsdangerous (`SESSION_SECRET`), httpOnly, SameSite=Lax, Secure en producción; la API no
   arranca en producción con el secreto por defecto o sin cookie segura. Argon2id con hash falso
   si el usuario no existe (sin enumeración por tiempo). Todo `/admin` usa `admin.negocio_id`;
-  lo de otro negocio da 404. Sin CSRF token (SameSite + solo POST cambian estado). Sin rate
-  limit en login (Fase 8). Métricas sin datos → `null` («—», «desconocido»), nunca 0.
+  lo de otro negocio da 404. Sin CSRF token (SameSite + solo POST cambian estado). Login limitado a
+  10 intentos por IP por hora. Métricas sin datos → `null` («—», «desconocido»), nunca 0.
 - **MCP (ADR 0010):** para el **personal del negocio**, no para clientes. Un proceso por negocio
   (`--negocio` o `MCP_NEGOCIO`, validado al arrancar). Mismos esquemas y mismo
   `ejecutar_herramienta` (registro filtrado: sin `escalar_a_humano`, ver `SOLO_CHAT`).
@@ -148,6 +153,14 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
   posterior; el cliente MCP pide permiso). Errores = resultado con `isError`, no error de
   protocolo. Una transacción por llamada. Anotaciones `readOnlyHint`/`destructiveHint` son solo
   pistas. No se guarda en `tool_call` (solo log `mcp_tool_call`).
+- **Demo pública (Fase 8):** límites en Postgres (`contador_uso`, upsert atómico, ventanas fijas
+  UTC): mensajes por IP/día, total/día, conversaciones por IP/día, login por IP/hora. Vacíos =
+  sin límite (desarrollo). La IP llega en `x-horalista-ip` desde `proxy.ts` y solo se cree con
+  `x-horalista-proxy` = `PROXY_SECRET`; si no, se usa la dirección que ve la API. IP guardada
+  como HMAC. Producción con modelo real exige `DEMO_MENSAJES_TOTAL_DIA`. Despliegue: Neon
+  (directo, sin pooler: asyncpg + PgBouncer transaccional rompe prepared statements) + Render
+  free (`EMBEDDINGS_PROVIDER=none`, re-siembra en cada arranque) + Vercel (root `apps/web`,
+  `API_URL` al compilar).
 - Claude: `client.beta.messages.create` con `fallbacks: "default"` (beta
   `server-side-fallback-2026-07-01`) en modelos compatibles; se reenvía el contenido `crudo`
   del asistente sin cambios (bloques de thinking).
@@ -183,3 +196,15 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
 - `StdioServerParameters` pasa un entorno mínimo al subproceso: reenviar las `COVERAGE_*` para que
   `patch = ["subprocess"]` (pyproject) mida el proceso.
 - El primer `responder_faq` por MCP tarda ~6 s (carga el modelo local); después, milisegundos.
+- La caché del modelo horneada en la imagen la crea root: `chmod -R a+rX /opt/models` o el
+  usuario `app` ve «Permission denied» en la caché de HF.
+- `npx prettier` no es dependencia de `apps/web`: npx lo descarga y reformatea a 80 columnas.
+  No usarlo; el estilo lo fija ESLint.
+- Next 16: `proxy.ts` (antes middleware) puede agregar headers a la petición y llegan a los
+  destinos de `rewrites` (`NextResponse.next({ request: { headers } })`).
+
+## Definición de terminado (del enunciado)
+
+`docker compose up` desde un clon limpio en <5 min con datos demo; CI verde; cobertura dominio
+≥90%; 100% evals con Fake; seguridad en verde con modelo real; ninguna acción sobre la agenda sin
+pasar por el dominio; sin secretos en git; `.env.example` completo.

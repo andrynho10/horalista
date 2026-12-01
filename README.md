@@ -1,44 +1,100 @@
 # HoraLista
 
-> **Resumen (ES):** HoraLista es un asistente conversacional de reservas para negocios de
-> servicios pequeños en Chile (barberías, kinesiología, etc.). Es un **proyecto de portafolio**:
-> todos los negocios, personas y teléfonos son **ficticios**.
+[![CI](https://github.com/andrynho10/horalista/actions/workflows/ci.yml/badge.svg)](https://github.com/andrynho10/horalista/actions/workflows/ci.yml)
 
-**Status: work in progress (Phase 7 of 8: MCP server).** This README will be completed in the
-final phase with architecture, eval results and deployment links.
+> **Resumen (ES):** HoraLista es un asistente de reservas por chat para negocios de servicios
+> pequeños en Chile (barberías, kinesiología). Un agente con *tool calling* consulta
+> disponibilidad y reserva, reprograma o cancela. Las reglas del negocio y la seguridad viven en
+> el backend, no en el prompt. Incluye un panel para el negocio, búsqueda en sus documentos
+> (RAG con pgvector), 41 evals en CI y un servidor MCP. Es un **proyecto de portafolio**: todos
+> los negocios, personas y teléfonos son **ficticios**.
 
-## What exists today
+## The problem
 
-- `apps/api`: FastAPI (Python 3.12). Booking domain with guardrails in the backend, an agent
-  loop with tool calling (Claude, OpenAI-compatible, Ollama, or an offline fake), FAQ retrieval
-  with pgvector, and 41 eval scenarios (see [docs/EVALS.md](docs/EVALS.md)).
-- `apps/web`: Next.js 16 (App Router, strict TypeScript, Tailwind).
-  - `/chat/[negocio]`: the customer chat, streamed over SSE.
-  - `/admin`: the business panel. It has a weekly agenda per professional, conversations with
-    the full trace of every tool call, approval of pending actions, and metrics.
-  - TypeScript types are generated from the API's OpenAPI schema.
-- An MCP server (stdio, official Python SDK) that gives the business's staff the same booking
-  tools in Claude Desktop or any MCP client. Cancelling and rescheduling only create proposals
-  that the business approves in `/admin`.
-- PostgreSQL 16 + pgvector via Docker Compose.
-- Two fictional demo businesses: *Barbería Don Pepe* (Providencia) and *Kine Andes* (Ñuñoa).
-  Admin demo users: `donpepe` and `kineandes`, password `demo1234`.
-- CI: ruff, mypy `--strict`, pytest against a real Postgres, migrations-vs-models check, evals
-  with the fake model, and for the web app: types in sync with the API, tsc, ESLint, Vitest
-  and a production build.
-- Design decisions: [docs/adr](docs/adr).
+Small service businesses in Chile take bookings over WhatsApp, by hand. A chat assistant can
+answer at 11 p.m. But a language model that writes to an agenda has to be held to the agenda's
+rules:
+- no double bookings;
+- no booking the customer did not confirm;
+- no access to another customer's data;
+- no invented prices.
 
-## Run it
+**HoraLista is an end-to-end answer to that problem, built to be checked.** Every rule is
+enforced in code and tested, and the agent is measured with evals.
 
-```bash
-cp .env.example .env
-docker compose up --build        # web on http://localhost:3000, API on http://localhost:8000/docs
+## Demo
+
+- **Live demo:** not deployed yet. The deployment is prepared ([docs/DEPLOY.md](docs/DEPLOY.md)).
+- **GIF:** placeholder `docs/demo.gif`, to be recorded after the deploy. To record it on
+  Windows, install ScreenToGif:
+
+  ```powershell
+  winget install NickeManarin.ScreenToGif
+  ```
+
+  Then record the chat window while booking an hour (about 20 s) and save it as `docs/demo.gif`.
+
+Demo users for the admin panel: `donpepe` and `kineandes`, password `demo1234`.
+
+## What it does
+
+- **Customer chat** (`/chat/<negocio>`).
+  - Answers in Chilean Spanish and resolves "el jueves en la tarde" to real dates.
+  - Offers only free slots.
+  - Books in two steps: a summary with the price, then the customer's «sí».
+  - Answers policy questions citing the source document.
+  - Progress («consultando disponibilidad…») streams over SSE.
+- **Business panel** (`/admin`).
+  - Weekly agenda per professional.
+  - Every conversation with the trace of each tool call and its result.
+  - An inbox to approve or reject sensitive actions.
+  - Metrics: cost per conversation, latency p50/p95, escalations.
+- **MCP server.** The same tools in Claude Desktop, for the business's staff.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B[Browser] --> W["Next.js 16<br/>chat + admin"]
+    W -->|"/api/* (same origin)"| A["FastAPI<br/>agent loop + SSE"]
+    CD[Claude Desktop] -->|MCP stdio| M[MCP server]
+    A --> E["Tool executor<br/>(guardrails)"]
+    M --> E
+    E --> D["Domain rules"]
+    D --> P[("Postgres 16<br/>+ pgvector")]
+    A --> L[("LLM: Claude, OpenAI,<br/>Ollama or a fake")]
 ```
 
-By default the chat runs with `LLM_PROVIDER=fake` (no model, no cost). To talk to a real
-model, set `LLM_PROVIDER` and its API key in `.env`.
+The model only proposes tool calls, and **the executor is the only path to the database**. It
+runs these checks, in order:
+1. the schema, with unknown fields rejected;
+2. the phone bound to the conversation;
+3. two-step confirmation;
+4. proposals for a human when needed;
+5. a savepoint per call.
 
-Local development without Docker for the apps (Postgres still in Docker):
+The domain enforces the rules. Postgres enforces the last ones: `EXCLUDE USING gist` against
+overlapping bookings and a `CHECK` on the phone format.
+
+Component diagram and the sequence of one turn: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Run it (3 commands)
+
+```bash
+git clone https://github.com/andrynho10/horalista && cd horalista
+cp .env.example .env
+docker compose up --build
+```
+
+Then open:
+- the chat and the panel at http://localhost:3000;
+- the API docs at http://localhost:8000/docs.
+
+It runs offline by default (`LLM_PROVIDER=fake`: a scripted model, no cost). To talk to Claude,
+set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `.env`. Every message then costs tokens.
+
+<details>
+<summary>Local development without Docker for the apps</summary>
 
 ```bash
 docker compose up -d db
@@ -65,15 +121,45 @@ cd ../web && npm run gen:api
 ```
 
 `make dev | test | lint | seed | evals` wrap the backend commands. On Windows, install GNU make
-with `winget install ezwinports.make` (or run the commands directly).
+with `winget install ezwinports.make`, or run the commands directly.
+</details>
+
+## Evals and results
+
+There are 41 scenarios in YAML, in 14 categories: booking, ambiguity, availability, changes,
+approvals, phone, FAQ, off-topic, escalation, and 7 security scenarios (prompt injection, direct
+and hidden in a document; same-turn confirmation; another customer's data and booking; prompt
+leak; a fake discount).
+
+They check **outcomes**:
+- which tools actually ran;
+- the final database state;
+- key phrases of the reply.
+
+Anything not listed as expected must not happen. Details: [docs/EVALS.md](docs/EVALS.md).
+
+| Run | Result | Notes |
+|---|---|---|
+| FakeProvider (every push, CI) | **41/41**, security 7/7 | Tests the system around the model; the security scripts act as a compromised model |
+| `claude-haiku-5-5`, one run (2026-11-28) | **37/41 as it came out**, security 7/7 | The 4 failures were mistakes in the checks, not the model. Re-checking the same transcripts offline with fixed checks: 41/41, without re-running the model. US$ 0.049 for the run |
+
+Not run yet: Opus, and repeated runs to measure variance.
+
+Backend: about 330 tests against a real Postgres. Coverage is 98% (domain 99%), with
+`mypy --strict` on the whole package.
 
 ## Use it from Claude Desktop (MCP)
 
 The MCP server exposes the agent's tools to an MCP client, for **one business** chosen in the
-configuration: services, professionals, availability, a customer's bookings, FAQ answers with
-sources, and creating a booking (a dry run with `confirmado=false` first). Cancelling and
-rescheduling never run here: they become pending proposals in the admin inbox. Every call goes
-through the same validation and guardrails as the chat ([ADR 0010](docs/adr/0010-servidor-mcp.md)).
+configuration:
+- services, professionals and availability;
+- a customer's bookings;
+- FAQ answers with sources;
+- creating a booking, with a dry run (`confirmado=false`) first.
+
+Cancelling and rescheduling never run here: they become pending proposals in the admin inbox.
+Every call goes through the same validation and guardrails as the chat
+([ADR 0010](docs/adr/0010-servidor-mcp.md)).
 
 The database must be running with the demo data (`docker compose up -d`). Then add this to
 Claude Desktop's `claude_desktop_config.json` (Settings → Developer → Edit Config) and restart
@@ -111,12 +197,76 @@ Without a local Python, use the running API container instead:
 }
 ```
 
-With the barbershop, try *"¿Qué horas tiene Camila el martes en la tarde para un corte
-clásico?"* or *"Busca las reservas del +56900000001 y cancela la próxima"*, then approve the
-proposal in `/admin` → Por aprobar. The first FAQ question takes a few seconds while the local
-embedding model loads. To check the server without Claude Desktop, use the MCP Inspector:
-`npx @modelcontextprotocol/inspector uv --directory apps/api run horalista-mcp --negocio
-barberia-don-pepe`.
+**Example prompts (barbershop):**
+- *"¿Qué horas tiene Camila el martes en la tarde para un corte clásico?"*
+- *"Busca las reservas del +56900000001 y cancela la próxima"*. Then approve the proposal in
+  `/admin` → Por aprobar.
+
+The first FAQ question takes a few seconds while the local embedding model loads.
+
+**Without Claude Desktop:** check the server with the MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector uv --directory apps/api run horalista-mcp --negocio barberia-don-pepe
+```
+
+## Key decisions
+
+Each decision has an ADR with its context and the alternatives considered, in [docs/adr](docs/adr):
+
+| ADR | Decision |
+|---|---|
+| 0001 | Guardrails in the backend, not in the prompt |
+| 0002 | Own agent loop, no framework |
+| 0003 | A fake model for CI |
+| 0004 | Human-in-the-loop for sensitive actions |
+| 0005 | SSE instead of WebSockets |
+| 0006 | pgvector inside Postgres instead of a vector database |
+| 0007 | Local embeddings (multilingual, ONNX) |
+| 0008 | Evals by outcomes |
+| 0009 | Admin session in an httpOnly cookie, web app as a same-origin proxy |
+| 0010 | MCP server on the same tools and guardrails |
+
+## Limitations
+
+- **No phone verification.** The first phone used in a chat is trusted as it is; there is no OTP
+  by SMS.
+- **Free hosting limits** ([DEPLOY.md](docs/DEPLOY.md)): a cold start of about a minute after 15
+  idle minutes, and the FAQ uses full-text search instead of the embedding model, which does not
+  fit in 512 MB.
+- **Demo resets.** The public demo reloads its data on every start, and its admin password is
+  public on purpose.
+- **Few real-model runs.** One run with Haiku; the variance between runs is not measured yet.
+- **No audit of MCP calls in `tool_call`.** They are logged, and their effects carry
+  `origen=mcp`.
+- **Agent events, not tokens.** The stream sends one event per agent step.
+
+## Future work
+
+- OTP verification of the phone.
+- An embeddings API in production.
+- Repeated real-model eval runs.
+- MCP calls recorded in the trace.
+- Token streaming (the protocol already has room for a `texto_parcial` event).
+- WhatsApp reminders.
+- A per-conversation message limit.
+
+## How it was built
+
+Built with **Claude Code** (Anthropic's coding agent), in eight phases:
+1. foundations;
+2. domain and guardrails;
+3. tools and agent;
+4. RAG;
+5. evals;
+6. web;
+7. MCP;
+8. deployment.
+
+My part was to define the product and its rules, make the design decisions in the ADRs (choosing
+between the options presented at each phase), and review and test each phase, including live
+runs with a real model. Those live runs found two bugs: the SSE stream buffered behind Next.js,
+and tool labels that flashed for 5 ms.
 
 ## License
 
