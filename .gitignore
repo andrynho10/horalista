@@ -29,3 +29,6 @@ apps/api/evals/reports/
 Thumbs.db
 .vscode/
 .idea/
+
+# Personal notes for Claude Code (not part of the project)
+CLAUDE.local.md

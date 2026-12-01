@@ -20,7 +20,8 @@ Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcan
 | 7. Servidor MCP (stdio, SDK oficial, mismo ejecutor) | ✅ |
 | 8. Despliegue y pulido (límites demo, config prod, docs) | ✅ desplegado 2026-12-01 |
 
-Repo: `github.com/andrynho10/horalista` (privado por ahora; se hace público en la Fase 8).
+Repo: `github.com/andrynho10/horalista`. Demo: https://horalista-six.vercel.app (API en Render,
+BD en Neon; detalle en `docs/DEPLOY.md`).
 Backend: 331 tests (327 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Web: 12
 tests (Vitest). Evals con FakeProvider: 41/41 (seguridad 7/7).
 
@@ -78,7 +79,7 @@ apps/web/         Next.js 16: src/app/{page, chat/[negocio], admin/login, admin/
 docs/adr/        0001 guardrails en backend · 0002 agente sin framework · 0003 FakeProvider ·
                  0004 human-in-the-loop · 0005 SSE vs WebSockets · 0006 pgvector en Postgres ·
                  0007 embeddings locales · 0008 evals por resultados · 0009 auth admin + proxy · 0010 servidor MCP
-docs/DEPLOY.md (pasos y variables, lista manual) · ARCHITECTURE.md (Mermaid)
+docs/DEPLOY.md (pasos y variables, lista manual, primer deploy) · ARCHITECTURE.md (Mermaid)
 render.yaml      Blueprint de la API (Render, plan free, autoDeployTrigger: checksPass)
 apps/api/scripts/start.sh  migra, re-siembra y sirve (Compose y Render); imagen corre como `app`
 docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultados, limitaciones
@@ -212,3 +213,6 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
 `docker compose up` desde un clon limpio en <5 min con datos demo; CI verde; cobertura dominio
 ≥90%; 100% evals con Fake; seguridad en verde con modelo real; ninguna acción sobre la agenda sin
 pasar por el dominio; sin secretos en git; `.env.example` completo.
+
+Notas personales de trabajo (protocolo, pendientes): `CLAUDE.local.md` (git-ignored, lo lee
+Claude Code igual). Responder siempre en **español**.

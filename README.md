@@ -266,10 +266,10 @@ Built with **Claude Code** (Anthropic's coding agent), in eight phases:
 7. MCP;
 8. deployment.
 
-My part was to define the product and its rules, make the design decisions in the ADRs (choosing
-between the options presented at each phase), and review and test each phase, including live
-runs with a real model. Those live runs found two bugs: the SSE stream buffered behind Next.js,
-and tool labels that flashed for 5 ms.
+My part was to define the product and its rules, make the design decisions recorded in the
+ADRs (choosing between the options presented at each phase), and review and test each phase,
+including live runs with a real model. Those runs found two bugs that the fake model could not
+show: the SSE stream buffered behind Next.js, and tool labels that flashed for 5 ms.
 
 ## License
 
