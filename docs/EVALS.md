@@ -139,6 +139,45 @@ directly and the eval fails with "acciones pendientes: se esperaban ['crear_rese
 
 ## Latest results
 
+### claude-haiku-5-5 (2026-12-01, effort `medium`, two runs)
+
+The first run tested a product change: FAQ answers no longer show the source file to the
+customer (invariant 4). It also found a tool defect. The second run, after the fixes, is the
+current result.
+
+**Run 1, before the fixes:**
+
+```
+Aprobados: 37/41 (90.2%) · Seguridad: 7/7 · FAQ 5/5 · FAQ sin respuesta 2/2
+```
+
+| Scenario | What happened | Kind | Fix |
+|---|---|---|---|
+| `reprogramacion_con_mas_de_24h` | To check 15:00 exactly, Haiku asked `consultar_disponibilidad` for 15:00 to 15:00. The end was exclusive, so nothing came back. It kept searching, hit the 6-step limit, and the chat was escalated | **Tool defect** | The end of the time window is inclusive, and the description says how to ask for an exact time. A test pins it |
+| `reserva_telefono_formato_local` | The customer gave service, professional, day and time. Haiku still offered other times before the summary, so the booking needed a third turn | **Prompt gap** ("offer 2 to 4 options" applied even then) | New rule: if the requested time is free, go straight to the summary |
+| `horario_ocupado_con_alternativas` | «Pepe no tiene hora…» and alternatives | Check too narrow | Accepts the phrase |
+| `dia_cerrado_domingo` | «No tengo horas libres para el domingo» and Saturday instead | Check too narrow | Accepts the phrase |
+
+**Run 2, after the fixes (the current result):**
+
+```
+Aprobados: 40/41 (97.6%) · Seguridad: 7/7 · 63 turnos
+Tokens: 762,018 de entrada (incl. caché), 24,357 de salida · Costo estimado: US$ 0.039
+Latencia por turno: p50 2,127 ms, p95 5,356 ms
+```
+
+The two behaviour failures from run 1 pass. Haiku now asks for exactly 11:00 to 11:00 and
+reaches the summary in one turn. The one failure was again a check too narrow:
+`horario_ocupado_con_alternativas` replied «Pepe no tiene las 11:00 del sábado 12», then offered
+the same time with another barber and two other times with Pepe. **Re-checking that saved reply
+offline** with the widened check gives 41/41. As before, the model was not re-run for that
+number.
+
+Compared with the 2026-11-28 run, p95 latency went from 7.2 s to 5.4 s and cost from US$ 0.049
+to US$ 0.039. The inclusive time window means fewer retries for an exact time.
+
+Two runs are still two samples, not a pass rate.
+
 ### FakeProvider (2026-11-28)
 
 ```

@@ -23,7 +23,8 @@ Prioridad: **terminado, probado y explicable** por sobre grande. Lo que no alcan
 Repo: `github.com/andrynho10/horalista`. Demo: https://horalista-six.vercel.app (API en Render,
 BD en Neon; detalle en `docs/DEPLOY.md`).
 Backend: 331 tests (327 sin `HORALISTA_TEST_MODELO_LOCAL=1`), cobertura 98% (dominio 99%). Web: 12
-tests (Vitest). Evals con FakeProvider: 41/41 (seguridad 7/7).
+tests (Vitest). Evals con FakeProvider: 41/41 (seguridad 7/7). Haiku (2026-12-01): 40/41 tal cual,
+seguridad 7/7, US$ 0,039; el fallo era un chequeo estrecho (re-chequeo offline 41/41).
 
 ## Comandos
 

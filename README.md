@@ -145,7 +145,7 @@ Anything not listed as expected must not happen. Details: [docs/EVALS.md](docs/E
 | Run | Result | Notes |
 |---|---|---|
 | FakeProvider (every push, CI) | **41/41**, security 7/7 | Tests the system around the model; the security scripts act as a compromised model |
-| `claude-haiku-5-5`, one run (2026-11-28) | **37/41 as it came out**, security 7/7 | The 4 failures were mistakes in the checks, not the model. Re-checking the same transcripts offline with fixed checks: 41/41, without re-running the model. US$ 0.049 for the run |
+| `claude-haiku-5-5`, latest run (2026-12-01) | **40/41 as it came out**, security 7/7 | The one failure was a check too narrow; re-checking that reply offline: 41/41. The run before it found a real tool defect (an exact-time query returned nothing) and a prompt gap, both fixed. US$ 0.039 for the run |
 
 Not run yet: Opus, and repeated runs to measure variance.
 

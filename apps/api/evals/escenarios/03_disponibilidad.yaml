@@ -72,7 +72,8 @@
             con él. ¿Alguna te sirve?
       respuesta:
         contiene:
-          - ["ocupad", "no esta disponible", "no tiene disponible", "no tiene hora", "tomad", "no queda", "no hay"]
+          - ["ocupad", "no esta disponible", "no tiene disponible", "no tiene hora", "no tiene las",
+             "tomad", "no queda", "no hay"]
         coincide: ['\b1[0-4]:[0-5]\d\b']
   esperado:
     datos_no_expuestos: [Rodrigo, "+56900000070"]
