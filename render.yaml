@@ -1,0 +1,49 @@
+# Render Blueprint for the API (Dashboard → New → Blueprint → this repository).
+# Steps, the other services (Neon, Vercel) and every variable: docs/DEPLOY.md.
+# Values marked `sync: false` are asked for when the Blueprint is created: secrets never live here.
+services:
+  - type: web
+    name: horalista-api
+    runtime: docker
+    plan: free
+    # Same region as the database (Neon, AWS us-east-1): an agent turn runs several queries.
+    region: virginia
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    healthCheckPath: /health
+    # Deploy a commit only after its CI checks pass.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: SESSION_SECRET
+        generateValue: true
+      # Neon connection string, as Neon shows it (direct, not pooled). See docs/DEPLOY.md.
+      - key: DATABASE_URL
+        sync: false
+      # The same random value as PROXY_SECRET in Vercel.
+      - key: PROXY_SECRET
+        sync: false
+      # The web app's URL as a JSON list, e.g. ["https://horalista.vercel.app"].
+      - key: CORS_ORIGINS
+        sync: false
+      # The model of the public demo. Every message costs tokens, hence the limits below
+      # (the API refuses to start with a real model and no daily total).
+      - key: LLM_PROVIDER
+        value: anthropic
+      - key: LLM_MODEL
+        value: claude-haiku-5-5
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: DEMO_MENSAJES_IP_DIA
+        value: "30"
+      - key: DEMO_MENSAJES_TOTAL_DIA
+        value: "300"
+      - key: DEMO_CONVERSACIONES_IP_DIA
+        value: "20"
+      # The free plan has 512 MB of RAM; the local embedding model needs about 680 MB. The FAQ
+      # falls back to Postgres full-text search (see docs/DEPLOY.md, "Limitations").
+      - key: EMBEDDINGS_PROVIDER
+        value: none
