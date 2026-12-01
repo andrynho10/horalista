@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -22,14 +22,22 @@ from horalista.api.deps import (
     get_proveedor,
     get_reloj,
 )
+from horalista.config import Settings, get_settings
 from horalista.dominio.catalogo import obtener_negocio_por_slug
 from horalista.dominio.errores import ErrorDominio
+from horalista.limites import DIA, Limite, consumir, huella, ip_cliente
 from horalista.models import Canal, Conversacion, Mensaje, Negocio
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])
 
 Fabrica = Annotated[FabricaSesiones, Depends(get_fabrica_sesiones)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+LIMITE_ALCANZADO = (
+    "La demo pública llegó a su límite de mensajes por hoy. Vuelve mañana, o corre el proyecto "
+    "en tu computador (instrucciones en el README)."
+)
 
 
 class NegocioPublico(BaseModel):
@@ -72,8 +80,21 @@ async def ver_negocio(slug: str, fabrica: Fabrica) -> Negocio:
     response_model=ConversacionCreada,
     status_code=status.HTTP_201_CREATED,
 )
-async def crear_conversacion(slug: str, fabrica: Fabrica) -> ConversacionCreada:
+async def crear_conversacion(
+    slug: str,
+    request: Request,
+    fabrica: Fabrica,
+    settings: SettingsDep,
+    reloj: Annotated[Reloj, Depends(get_reloj)],
+) -> ConversacionCreada:
     negocio = await _negocio(fabrica, slug)
+    await _limitar(
+        fabrica,
+        request,
+        settings,
+        reloj(),
+        [("conversaciones_ip", settings.demo_conversaciones_ip_dia, True)],
+    )
     async with fabrica() as session:
         conversacion = Conversacion(negocio_id=negocio.id, canal=Canal.WEB)
         session.add(conversacion)
@@ -105,6 +126,8 @@ async def enviar_mensaje(
     proveedor: Annotated[LLMProvider, Depends(get_proveedor)],
     reloj: Annotated[Reloj, Depends(get_reloj)],
     config: Annotated[ConfigAgente, Depends(get_config_agente)],
+    request: Request,
+    settings: SettingsDep,
 ) -> StreamingResponse:
     """Run one agent turn and stream its progress as Server-Sent Events.
 
@@ -113,6 +136,17 @@ async def enviar_mensaje(
     """
     async with fabrica() as session:
         await _exigir_conversacion(session, conversacion_id)
+    # Before the stream starts: a 429 is a normal HTTP answer the web app can show.
+    await _limitar(
+        fabrica,
+        request,
+        settings,
+        reloj(),
+        [
+            ("mensajes_ip", settings.demo_mensajes_ip_dia, True),
+            ("mensajes_total", settings.demo_mensajes_total_dia, False),
+        ],
+    )
 
     async def eventos() -> AsyncIterator[str]:
         async with fabrica() as session:
@@ -144,6 +178,30 @@ async def enviar_mensaje(
         # X-Accel-Buffering: the same for nginx.
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
+
+
+async def _limitar(
+    fabrica: FabricaSesiones,
+    request: Request,
+    settings: Settings,
+    ahora: datetime,
+    limites: list[tuple[str, int | None, bool]],
+) -> None:
+    """Count this request against each (name, daily maximum, per visitor?) limit, in order.
+
+    Stops at the first exceeded one, so a visitor over their own limit does not use up the
+    shared daily total. The counts are committed at once, even when the request is refused.
+    """
+    visitante = huella(ip_cliente(request, settings), settings)
+    async with fabrica() as session:
+        for nombre, maximo, por_visitante in limites:
+            if maximo is None:
+                continue
+            clave = visitante if por_visitante else "todos"
+            if not await consumir(session, Limite(nombre, maximo, DIA), clave, ahora):
+                await session.commit()
+                raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, LIMITE_ALCANZADO)
+        await session.commit()
 
 
 def formato_sse(evento: str, datos: dict[str, Any]) -> str:

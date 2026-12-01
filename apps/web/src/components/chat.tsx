@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
-import { api, type Esquemas } from "@/lib/api";
+import { api, mensajeError, type Esquemas } from "@/lib/api";
 import { etiquetaHerramienta } from "@/lib/formato";
 import { enviarMensaje, ErrorHttp } from "@/lib/sse";
 
@@ -31,6 +31,19 @@ function guardar(slug: string, id: string | null) {
   }
 }
 
+function textoDe(fallo: unknown, porDefecto: string): string {
+  return fallo instanceof Error ? fallo.message : porDefecto;
+}
+
+function mensajeFallo(fallo: unknown): string {
+  if (fallo instanceof ErrorHttp && fallo.status === 404)
+    // The demo data was reset and this conversation no longer exists.
+    return "Esta conversación ya no existe. Toca «Nueva conversación» para empezar otra.";
+  if (fallo instanceof ErrorHttp && fallo.status === 429)
+    return "La demo pública llegó a su límite de mensajes por hoy. Vuelve mañana, o corre el proyecto en tu computador.";
+  return "No pude enviar tu mensaje. Revisa tu conexión e inténtalo de nuevo.";
+}
+
 export function Chat({ slug }: { slug: string }) {
   const [negocio, setNegocio] = useState<Negocio | null>(null);
   const [noExiste, setNoExiste] = useState(false);
@@ -43,10 +56,11 @@ export function Chat({ slug }: { slug: string }) {
   const finRef = useRef<HTMLDivElement>(null);
 
   const nuevaConversacion = useCallback(async () => {
-    const { data } = await api.POST("/negocios/{slug}/conversaciones", {
+    const { data, error } = await api.POST("/negocios/{slug}/conversaciones", {
       params: { path: { slug } },
     });
-    if (!data) throw new Error("No se pudo iniciar la conversación.");
+    // The API's message, e.g. the public demo's daily limit.
+    if (!data) throw new Error(mensajeError(error, "No se pudo iniciar la conversación."));
     guardar(slug, data.id);
     setConversacionId(data.id);
     setMensajes([]);
@@ -81,7 +95,9 @@ export function Chat({ slug }: { slug: string }) {
         }
       }
       await nuevaConversacion();
-    })().catch(() => vigente && setError("No pude conectarme con el servidor."));
+    })().catch((fallo: unknown) => {
+      if (vigente) setError(textoDe(fallo, "No pude conectarme con el servidor."));
+    });
     return () => {
       vigente = false;
     };
@@ -110,12 +126,7 @@ export function Chat({ slug }: { slug: string }) {
         else if (e.tipo === "error") setError(e.datos.mensaje);
       }
     } catch (fallo) {
-      setError(
-        fallo instanceof ErrorHttp && fallo.status === 404
-          ? // The demo data was reset and this conversation no longer exists.
-            "Esta conversación ya no existe. Toca «Nueva conversación» para empezar otra."
-          : "No pude enviar tu mensaje. Revisa tu conexión e inténtalo de nuevo.",
-      );
+      setError(mensajeFallo(fallo));
     } finally {
       setEnviando(false);
       setEstado(null);
@@ -124,7 +135,9 @@ export function Chat({ slug }: { slug: string }) {
 
   async function reiniciar() {
     setError(null);
-    await nuevaConversacion().catch(() => setError("No se pudo iniciar la conversación."));
+    await nuevaConversacion().catch((fallo: unknown) =>
+      setError(textoDe(fallo, "No se pudo iniciar la conversación.")),
+    );
   }
 
   if (noExiste) {

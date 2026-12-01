@@ -8,7 +8,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +23,7 @@ from horalista.dominio import aprobaciones
 from horalista.dominio.errores import CodigoError, ErrorDominio
 from horalista.dominio.tiempo import a_local, describir_momento, local
 from horalista.herramientas.catalogo import pesos
+from horalista.limites import HORA, Limite, consumir, huella, ip_cliente
 from horalista.metricas import calcular_metricas
 from horalista.models import (
     AccionPropuesta,
@@ -71,11 +72,25 @@ async def _admin_out(session: AsyncSession, admin: Administrador) -> AdminOut:
 
 @router.post("/login", response_model=AdminOut)
 async def login(
+    request: Request,
     datos: LoginIn,
     respuesta: Response,
     session: SessionDep,
     settings: Annotated[Settings, Depends(get_settings)],
+    reloj: Annotated[Reloj, Depends(get_reloj)],
 ) -> AdminOut:
+    # Before checking the password: slows down guessing. Committed now, so a failed attempt
+    # (which raises below and rolls the session back) still counts.
+    intentos = Limite("login_ip", settings.login_intentos_ip_hora, HORA)
+    permitido = await consumir(
+        session, intentos, huella(ip_cliente(request, settings), settings), reloj()
+    )
+    await session.commit()
+    if not permitido:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Demasiados intentos. Espera una hora e inténtalo de nuevo.",
+        )
     admin = await autenticar(session, datos.usuario, datos.password)
     if admin is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuario o contraseña incorrectos.")

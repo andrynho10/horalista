@@ -4,7 +4,7 @@ Run with: uv run python -m horalista.seed.run
 """
 
 import asyncio
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from horalista.config import TIMEZONE, get_settings
 from horalista.conocimiento.embeddings import Embedder, crear_embedder
 from horalista.conocimiento.ingesta import ingerir_directorio
 from horalista.db import SessionFactory
+from horalista.limites import podar
 from horalista.models import (
     Administrador,
     Cliente,
@@ -127,6 +128,9 @@ def _hash_demo() -> str:
 async def main() -> None:
     async with SessionFactory() as session:
         await sembrar(session, datetime.now(TIMEZONE).date(), crear_embedder(get_settings()))
+        # Runs on every start of the container: also a good moment to drop old usage counters.
+        await podar(session, datetime.now(UTC))
+        await session.commit()
     print(f"Seeded {len(NEGOCIOS_DEMO)} demo businesses.")
 
 

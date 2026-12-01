@@ -15,6 +15,7 @@ from horalista.models.base import (
 )
 from horalista.models.conocimiento import Documento, Fragmento
 from horalista.models.conversacion import Conversacion, Mensaje, ToolCall, TurnoAgente
+from horalista.models.limite import ContadorUso
 from horalista.models.negocio import Horario, Negocio, Profesional, Servicio, profesional_servicio
 
 __all__ = [
@@ -24,6 +25,7 @@ __all__ = [
     "Base",
     "Canal",
     "Cliente",
+    "ContadorUso",
     "Conversacion",
     "Documento",
     "EstadoAccion",
