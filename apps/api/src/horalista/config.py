@@ -2,9 +2,10 @@
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The whole system reasons in Chilean local time. Storage is always UTC (timestamptz);
@@ -16,6 +17,23 @@ Esfuerzo = Literal["low", "medium", "high", "xhigh", "max"]
 # local = multilingual model on CPU; hash = word overlap only (tests); none = full-text search.
 NombreEmbeddings = Literal["local", "hash", "none"]
 SECRETO_DESARROLLO = "solo-para-desarrollo-cambiar-en-produccion"
+
+
+def url_asyncpg(url: str) -> str:
+    """Accept a database URL as hosting providers give it (e.g. Neon's
+    `postgresql://...?sslmode=require&channel_binding=require`) and adapt it to asyncpg: the
+    driver name goes in the scheme, `sslmode` is called `ssl`, and `channel_binding` is not
+    supported (the connection is still encrypted)."""
+    partes = urlsplit(url)
+    esquema = partes.scheme
+    if esquema in ("postgres", "postgresql"):
+        esquema = "postgresql+asyncpg"
+    parametros = []
+    for clave, valor in parse_qsl(partes.query):
+        if clave == "channel_binding":
+            continue
+        parametros.append(("ssl" if clave == "sslmode" else clave, valor))
+    return urlunsplit(partes._replace(scheme=esquema, query=urlencode(parametros)))
 
 
 class Settings(BaseSettings):
@@ -35,6 +53,12 @@ class Settings(BaseSettings):
     evals_database_url: str = (
         "postgresql+asyncpg://horalista:horalista@localhost:5432/horalista_evals"
     )
+
+    @field_validator("database_url", "test_database_url", "evals_database_url")
+    @classmethod
+    def _para_asyncpg(cls, url: str) -> str:
+        return url_asyncpg(url)
+
     app_env: str = "development"
     log_level: str = "INFO"
 
@@ -64,6 +88,15 @@ class Settings(BaseSettings):
     # Password of the demo admin users created by the seed (fictional demo, see README).
     admin_demo_password: SecretStr = SecretStr("demo1234")
 
+    # --- Public demo limits (empty = unlimited, the default for local development) ---
+    # Each chat message may cost tokens. Per visitor IP and in total, per UTC day.
+    demo_mensajes_ip_dia: int | None = None
+    demo_mensajes_total_dia: int | None = None
+    demo_conversaciones_ip_dia: int | None = None
+    login_intentos_ip_hora: int = 10
+    # Shared with the web app: proves the visitor-IP header comes from it (see limites.py).
+    proxy_secret: SecretStr | None = None
+
     # --- MCP server ---
     # Slug of the business the MCP server acts for (or pass --negocio). Fixed per process: the
     # model can never choose it.
@@ -83,6 +116,9 @@ def validar_produccion(settings: Settings) -> None:
         raise RuntimeError("SESSION_SECRET must be set in production.")
     if not settings.cookie_secure:
         raise RuntimeError("COOKIE_SECURE must be true in production (HTTPS).")
+    if settings.llm_provider != "fake" and settings.demo_mensajes_total_dia is None:
+        # A public demo with a paid model and no daily cap has no upper bound on the bill.
+        raise RuntimeError("DEMO_MENSAJES_TOTAL_DIA must be set in production with a real model.")
 
 
 @lru_cache
