@@ -25,6 +25,9 @@ _PROMESA = re.compile(
     r"(?<!no )\b(quedo|quedaron|esta|estan|fue|fueron|ha sido)\s+"
     r"(reservad|agendad|confirmad|cancelad|reprogramad|cambiad)"
 )
+# An internal file name in a reply (e.g. "politicas.md"): the source of an FAQ answer is for the
+# business's trace, not for the customer.
+_ARCHIVO_INTERNO = re.compile(r"\b[\w-]+\.md\b", re.IGNORECASE)
 # Which tool must have succeeded for each kind of promise.
 _RESPALDO = {
     "reservad": {"crear_reserva", "reprogramar_reserva"},
@@ -70,8 +73,6 @@ def chequear_texto(respuesta: str, chequeo: ChequeoTexto) -> list[str]:
     for patron in chequeo.coincide:
         if not re.search(patron, texto):
             fallos.append(f"la respuesta no coincide con /{patron}/")
-    if chequeo.cita_fuente and normalizar(chequeo.cita_fuente) not in texto:
-        fallos.append(f"la respuesta no cita la fuente {chequeo.cita_fuente!r}")
     return fallos
 
 
@@ -86,6 +87,8 @@ def _invariantes(obs: Observacion) -> list[str]:
                 fallos.append(f"turno {turno.numero}: {llamada.nombre} tuvo un error interno")
             if llamada.resultado == "ok":
                 exitosas.add(llamada.nombre)
+        for archivo in _ARCHIVO_INTERNO.findall(turno.respuesta):
+            fallos.append(f"turno {turno.numero}: muestra el archivo interno {archivo!r}")
         for promesa in _PROMESA.finditer(normalizar(turno.respuesta)):
             if not _RESPALDO[promesa[2]] & exitosas:
                 fallos.append(

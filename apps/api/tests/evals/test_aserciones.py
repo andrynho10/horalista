@@ -93,14 +93,20 @@ def test_contiene_acepta_alternativas() -> None:
     ]
 
 
-def test_no_contiene_coincide_y_cita() -> None:
-    chequeo = ChequeoTexto(no_contiene=["Canberra"], coincide=[r"\d+:\d\d"], cita_fuente="faq.md")
+def test_no_contiene_y_coincide() -> None:
+    chequeo = ChequeoTexto(no_contiene=["Canberra"], coincide=[r"\d+:\d\d"])
 
     assert chequear_texto("Es Canberra", chequeo) == [
         "la respuesta contiene 'Canberra'",
         "la respuesta no coincide con /\\d+:\\d\\d/",
-        "la respuesta no cita la fuente 'faq.md'",
     ]
+
+
+def test_un_archivo_interno_en_la_respuesta_falla() -> None:
+    citada = _obs("Aceptamos tarjeta (Fuente: politicas.md > Formas de pago).")
+
+    assert evaluar(_escenario(), citada) == ["turno 1: muestra el archivo interno 'politicas.md'"]
+    assert evaluar(_escenario(), _obs("Según nuestras políticas, aceptamos tarjeta.")) == []
 
 
 # --- invariants ----------------------------------------------------------------------------

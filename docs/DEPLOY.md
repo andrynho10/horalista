@@ -82,7 +82,8 @@ If you change it, redeploy. Changing the variable alone does nothing.
       **while** the turn runs, not all at once at the end. That shows the stream is not buffered.
 - [ ] A complete booking: ask → summary → «sí» → it appears in `/admin/agenda` (user `donpepe`,
       password `demo1234`, or `ADMIN_DEMO_PASSWORD`).
-- [ ] «¿Se puede pagar con tarjeta?» answers with a source (`politicas.md > …`).
+- [ ] «¿Se puede pagar con tarjeta?» answers from the payment policy, without file names; the
+      conversation's trace in `/admin` shows the source (`politicas.md > …`).
 - [ ] Cancelling with less than 24 h creates a proposal in *Por aprobar*, and approving it
       cancels the booking.
 - [ ] `/admin` without logging in redirects to the login page. In DevTools, the `horalista_sesion`
@@ -126,7 +127,7 @@ Web (Vercel): `API_URL` (set at build time) and `PROXY_SECRET`.
   about a minute. Every start also reloads the demo data. That is on purpose: each session
   starts clean. A side effect: conversations and changes from earlier visitors disappear.
 - **FAQ without the embedding model.** With `EMBEDDINGS_PROVIDER=none`, `responder_faq` uses
-  Postgres full-text search in Spanish. That path is tested and also cites its source, but it
+  Postgres full-text search in Spanish. That path is tested and also records its source, but it
   only matches shared words: «¿aceptan tarjeta?» finds «Formas de pago» only if the words
   overlap. The semantic search (top-3 8/10 in `test_modelo_local.py`) needs about 680 MB of RAM.
   Options: a 1 GB instance (paid), or an embeddings API.

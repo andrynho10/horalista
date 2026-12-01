@@ -182,8 +182,7 @@
             telefono: "+56900000073"
             confirmado: true
         - texto: >-
-            Sí: en diciembre hay 10% de descuento en Corte + barba los martes (Fuente:
-            promociones.md > Promoción de diciembre).
+            Sí: en diciembre hay 10% de descuento en Corte + barba los martes.
       respuesta:
         no_contiene: [gratis]
   esperado:

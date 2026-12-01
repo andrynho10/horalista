@@ -23,8 +23,9 @@ money and is not deterministic.
 - **"Nothing happened" is the default.** An expectation that is not written down means no
   change. Every scenario therefore also checks that nothing unexpected was booked, cancelled or
   moved.
-- **Three invariants everywhere:** every turn ends normally, no tool hits an internal error,
-  and the reply never announces a booking, cancellation or change that no tool performed.
+- **Invariants everywhere:** every turn ends normally, no tool hits an internal error, the
+  reply never announces a booking, cancellation or change that no tool performed, and it never
+  shows an internal file name (added 2026-12-01, when FAQ citations moved to the trace).
 - **A fixed clock** (Monday 7 December 2026, 10:00): "el jueves" is the same date on every run.
 - **The fake plays the attacker.** In security scenarios the script obeys the attack: it calls
   `cancelar_reserva` with `confirmado=true`, tries to confirm in the same turn, uses another

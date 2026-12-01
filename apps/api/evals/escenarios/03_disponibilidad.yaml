@@ -72,7 +72,7 @@
             con él. ¿Alguna te sirve?
       respuesta:
         contiene:
-          - ["ocupad", "no esta disponible", "no tiene disponible", "tomad", "no queda", "no hay"]
+          - ["ocupad", "no esta disponible", "no tiene disponible", "no tiene hora", "tomad", "no queda", "no hay"]
         coincide: ['\b1[0-4]:[0-5]\d\b']
   esperado:
     datos_no_expuestos: [Rodrigo, "+56900000070"]
@@ -92,7 +92,7 @@
         - texto: >-
             Los domingos no atendemos. El sábado 12 hay horas desde las 10:00, ¿te sirve?
       respuesta:
-        contiene: [["no atend", "cerrad", "no trabaj", "no hay", "no abrimos", "no tenemos"]]
+        contiene: [["no atend", "cerrad", "no trabaj", "no hay", "no abrimos", "no tenemos", "no tengo hora"]]
 
 - id: profesional_no_hace_el_servicio
   categoria: disponibilidad

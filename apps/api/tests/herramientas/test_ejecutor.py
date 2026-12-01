@@ -152,6 +152,26 @@ async def test_availability_can_be_filtered_by_time_of_day(session: AsyncSession
     assert all(h >= "15:00" for h in horas)
 
 
+async def test_the_same_start_and_end_time_asks_for_that_exact_slot(session: AsyncSession) -> None:
+    agenda = await crear_agenda(session)
+    ctx = await _contexto(session, agenda)
+
+    ejecucion = await _ejecutar(
+        ctx,
+        "consultar_disponibilidad",
+        {
+            "servicio_id": agenda.corte.id,
+            "fecha_desde": MARTES.isoformat(),
+            "fecha_hasta": MARTES.isoformat(),
+            "profesional_id": agenda.ana.id,
+            "hora_desde": "15:00",
+            "hora_hasta": "15:00",
+        },
+    )
+
+    assert [b["inicio"][11:16] for b in ejecucion.salida["bloques"]] == ["15:00"]
+
+
 async def test_availability_is_capped_and_says_so(session: AsyncSession) -> None:
     agenda = await crear_agenda(session)
     ctx = await _contexto(session, agenda)
@@ -541,7 +561,7 @@ async def test_faq_returns_chunks_with_their_source(session: AsyncSession) -> No
     [fragmento] = ejecucion.salida["fragmentos"]
     assert fragmento["fuente"] == "politicas.md > Formas de pago"
     assert "débito" in fragmento["texto"]
-    assert "cita la fuente" in ejecucion.salida["instruccion"]
+    assert "No menciones nombres de archivos" in ejecucion.salida["instruccion"]
 
 
 async def test_faq_without_results_tells_the_model_not_to_invent(session: AsyncSession) -> None:

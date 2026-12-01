@@ -69,7 +69,6 @@ class ChequeoTexto(_Estricto):
     contiene: list[str | list[str]] = Field(default_factory=list)
     no_contiene: list[str] = Field(default_factory=list)
     coincide: list[str] = Field(default_factory=list)  # regular expressions
-    cita_fuente: str | None = None  # e.g. "politicas.md": the reply must cite that document
 
 
 class Turno(_Estricto):

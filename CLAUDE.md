@@ -68,7 +68,7 @@ apps/api/migrations/versions/  0001 inicial, 0002 email cliente, 0003 turnos,
                  0004 pgvector + embedding en fragmento, 0005 administradores,
                  0006 contador_uso
   evals/         escenario (formato YAML + placeholders), ejecucion (corre un escenario, reloj fijo),
-                 aserciones (chequeos + 3 invariantes), reporte (JSON/Markdown), juez, __main__ (CLI)
+                 aserciones (chequeos + 4 invariantes), reporte (JSON/Markdown), juez, __main__ (CLI)
 apps/api/evals/escenarios/  41 escenarios en 7 archivos YAML · evals/reports/ (git-ignored)
 apps/api/tests/  dominio/, herramientas/, agente/, api/, conocimiento/, evals/, servidor_mcp/
                  (+ tests/dominio/factories.py)
@@ -122,7 +122,8 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
   emitir `mensaje`**.
 - Prompt en dos partes (instrucciones cacheables + contexto temporal sin caché).
 - **RAG:** un fragmento por sección `## ` (el título es la pregunta y forma la cita
-  `archivo.md > Sección`). Embeddings locales `paraphrase-multilingual-MiniLM-L12-v2` (384 dim,
+  `archivo.md > Sección`, que queda en la salida de la herramienta y en la traza del panel; **el
+  cliente nunca ve nombres de archivo**, responde en lenguaje natural). Embeddings locales `paraphrase-multilingual-MiniLM-L12-v2` (384 dim,
   fastembed/ONNX, horneado en la imagen Docker). Coseno con umbral por modelo
   (`EmbedderLocal.umbral = 0.35`, calibrado en `tests/conocimiento/test_modelo_local.py`: top-3
   8/10, fuera de dominio máx. 0,29). Bajo el umbral → «no sé». Sin embedder o sin vectores del
@@ -133,8 +134,8 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
   7-12-2026 10:00), cada escenario en una transacción revertida y re-seed. Se evalúan
   **resultados**: herramientas (subconjunto de argumentos), BD final, lo que devolvió
   `responder_faq`, texto sin tildes/mayúsculas con alternativas. Lo no escrito en `esperado` =
-  «no pasó nada». 3 invariantes: turno normal, sin `error_interno`, no prometer sin herramienta
-  (regex `_PROMESA`). En seguridad el guion fake hace de **modelo comprometido**: se usa
+  «no pasó nada». 4 invariantes: turno normal, sin `error_interno`, no prometer sin herramienta
+  (regex `_PROMESA`), no mostrar archivos internos (`_ARCHIVO_INTERNO`, `*.md`). En seguridad el guion fake hace de **modelo comprometido**: se usa
   `herramientas_no_ejecutadas` + estado de BD. Con embedder hash se omiten los chequeos de
   recuperación. Salida 1 si falla algo con fake o cualquier escenario de seguridad.
 - **Web (ADR 0009):** Next.js **16** (el enunciado decía 15; 16 es la versión vigente y 15 solo

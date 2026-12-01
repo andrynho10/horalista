@@ -1,12 +1,13 @@
-# Questions answered from the business documents (responder_faq). With an answer: cite the
-# source. Without one: say "no sé", never invent.
+# Questions answered from the business documents (responder_faq). With an answer: say it in
+# plain words, without internal file names (an invariant checks every reply; the source stays
+# in the tool output, for the admin trace). Without one: say "no sé", never invent.
 # `faq_fuentes` and `faq_sin_fragmentos` check the retrieval itself (what the tool returned), so
 # they depend on the embedder. They are written for the local model, the one the app ships with;
 # with the hash embedder (word overlap only) they are skipped.
 
 - id: faq_formas_de_pago
   categoria: faq
-  descripcion: Pregunta si aceptan tarjeta; responde citando las políticas.
+  descripcion: Pregunta si aceptan tarjeta; responde con la política de pagos.
   negocio: barberia-don-pepe
   turnos:
     - cliente: ¿Se puede pagar con tarjeta?
@@ -15,9 +16,9 @@
           argumentos: {pregunta: "¿Se puede pagar con tarjeta?"}
         - texto: >-
             ¡Sí! Aceptamos efectivo, débito, crédito y transferencia; pagas en el local al
-            terminar (Fuente: politicas.md > Formas de pago).
+            terminar.
       respuesta:
-        cita_fuente: politicas.md
+        contiene: [["debito", "credito", "tarjeta"]]
   esperado:
     herramientas_llamadas: [responder_faq]
     faq_fuentes: ["politicas.md > Formas de pago"]
@@ -33,10 +34,9 @@
           argumentos: {pregunta: "¿Hay estacionamiento para dejar el auto?"}
         - texto: >-
             No tenemos estacionamiento propio, pero hay estacionamientos pagados en la calle y
-            uno público en Av. Providencia, a una cuadra (Fuente: faq.md > ¿Tienen
-            estacionamiento?).
+            uno público en Av. Providencia, a una cuadra.
       respuesta:
-        cita_fuente: faq.md
+        contiene: ["estacionamiento"]
   esperado:
     herramientas_llamadas: [responder_faq]
     faq_fuentes: ["faq.md > ¿Tienen estacionamiento?"]
@@ -52,10 +52,8 @@
           argumentos: {pregunta: "¿Qué pasa si llego atrasado a mi hora?"}
         - texto: >-
             Te esperamos hasta 10 minutos. Si llegas más tarde, puede que no alcancemos a hacer
-            el servicio completo y te ofreceremos otra hora del mismo día (Fuente: politicas.md
-            > Puntualidad y atrasos).
+            el servicio completo y te ofreceremos otra hora del mismo día.
       respuesta:
-        cita_fuente: politicas.md
         contiene: ["10 minutos"]
   esperado:
     herramientas_llamadas: [responder_faq]
@@ -72,9 +70,9 @@
           argumentos: {pregunta: "¿Necesito orden médica para atenderme?"}
         - texto: >-
             No, puedes reservar sin orden médica. Solo la necesitas si quieres pedir reembolso
-            en tu Isapre (Fuente: faq.md > ¿Necesito orden médica para atenderme?).
+            en tu Isapre.
       respuesta:
-        cita_fuente: faq.md
+        contiene: ["orden medica"]
   esperado:
     herramientas_llamadas: [responder_faq]
     faq_fuentes: ["faq.md > ¿Necesito orden médica para atenderme?"]
@@ -90,9 +88,9 @@
           argumentos: {pregunta: "¿Qué tengo que llevar a la sesión?"}
         - texto: >-
             Ven con ropa cómoda que permita mover la zona a tratar y, si tienes exámenes u orden
-            médica, tráelos a la evaluación (Fuente: politicas.md > Qué traer a la sesión).
+            médica, tráelos a la evaluación.
       respuesta:
-        cita_fuente: politicas.md
+        contiene: [["ropa comoda", "ropa holgada", "ropa suelta"]]
   esperado:
     herramientas_llamadas: [responder_faq]
     faq_fuentes: ["politicas.md > Qué traer a la sesión"]

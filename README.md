@@ -45,7 +45,8 @@ Demo users for the admin panel: `donpepe` and `kineandes`, password `demo1234`.
   - Answers in Chilean Spanish and resolves "el jueves en la tarde" to real dates.
   - Offers only free slots.
   - Books in two steps: a summary with the price, then the customer's «sí».
-  - Answers policy questions citing the source document.
+  - Answers policy questions from the business's own documents, or says it does not know.
+    The customer gets a plain answer; the panel's trace shows which document backed it.
   - Progress («consultando disponibilidad…») streams over SSE.
 - **Business panel** (`/admin`).
   - Weekly agenda per professional.
