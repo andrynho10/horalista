@@ -231,6 +231,11 @@ Without a local Python, use the running API container instead:
 The first FAQ question takes a few seconds while the local embedding model loads (minutes if it
 was not downloaded first).
 
+A session in Claude Desktop (2026-12-06): the booking runs after a summary and a «sí», and the
+cancellation stays in the admin inbox until someone approves it.
+
+![Claude Desktop with the HoraLista MCP server: it lists Camila's free afternoon slots, creates a booking after a summary with the price and a confirmation, and records the cancellation only as a proposal, which appears as pending in the business panel's approval inbox](docs/mcp-demo.png)
+
 **Without Claude Desktop:** check the server with the MCP Inspector:
 
 ```bash
