@@ -24,18 +24,12 @@ enforced in code and tested, and the agent is measured with evals.
 
 ## Demo
 
-- **Live demo:** https://horalista-six.vercel.app (chat: [Barbería Don Pepe](https://horalista-six.vercel.app/chat/barberia-don-pepe),
-  [Kine Andes](https://horalista-six.vercel.app/chat/kine-andes)). It runs on Claude Haiku with
-  daily limits. After 15 idle minutes the API sleeps, so the first message can take about a
-  minute, and every start reloads the demo data. How it is deployed: [docs/DEPLOY.md](docs/DEPLOY.md).
-- **GIF:** placeholder `docs/demo.gif`, to be recorded after the deploy. To record it on
-  Windows, install ScreenToGif:
+![A booking in the chat: the assistant checks availability, offers free times, shows a summary with the price and confirms after the customer's «sí»](docs/demo.gif)
 
-  ```powershell
-  winget install NickeManarin.ScreenToGif
-  ```
-
-  Then record the chat window while booking an hour (about 20 s) and save it as `docs/demo.gif`.
+**Live demo:** https://horalista-six.vercel.app (chat: [Barbería Don Pepe](https://horalista-six.vercel.app/chat/barberia-don-pepe),
+[Kine Andes](https://horalista-six.vercel.app/chat/kine-andes)). It runs on Claude Haiku with
+daily limits. After 15 idle minutes the API sleeps, so the first message can take about a
+minute, and every start reloads the demo data. How it is deployed: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 Demo users for the admin panel: `donpepe` and `kineandes`, password `demo1234`.
 
