@@ -199,6 +199,9 @@ docs/EVALS.md    cómo correr, dataset, chequeos, gates de CI, últimos resultad
 - `StdioServerParameters` pasa un entorno mínimo al subproceso: reenviar las `COVERAGE_*` para que
   `patch = ["subprocess"]` (pyproject) mida el proceso.
 - El primer `responder_faq` por MCP tarda ~6 s (carga el modelo local); después, milisegundos.
+- El modelo local se guarda en `directorio_modelos()` (`%LOCALAPPDATA%\horalista\models`), no en
+  `%TEMP%`: Windows limpia la temporal y el primer FAQ por MCP volvía a bajar ~200 MB (visto en
+  Claude Desktop, minutos de espera). `FASTEMBED_CACHE_PATH` sigue ganando (Docker, CI).
 - La caché del modelo horneada en la imagen la crea root: `chmod -R a+rX /opt/models` o el
   usuario `app` ve «Permission denied» en la caché de HF.
 - `npx prettier` no es dependencia de `apps/web`: npx lo descarga y reformatea a 80 columnas.

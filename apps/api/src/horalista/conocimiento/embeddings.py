@@ -7,16 +7,18 @@ Two implementations behind one protocol:
   Deterministic and instant: for tests and offline runs where downloading a model is not wanted.
 
 Run `python -m horalista.conocimiento.embeddings` to download the local model ahead of time
-(the Dockerfile does it at build time).
+(the Dockerfile does it at build time). It is stored in `directorio_modelos()`.
 """
 
 import asyncio
 import hashlib
 import math
+import os
 import re
 import threading
 import unicodedata
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from horalista.models.conocimiento import DIMENSIONES_EMBEDDING
@@ -27,6 +29,22 @@ if TYPE_CHECKING:
     from horalista.config import Settings
 
 MODELO_LOCAL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
+
+def directorio_modelos() -> Path:
+    """Where the local model (~200 MB) is downloaded and kept.
+
+    `FASTEMBED_CACHE_PATH` wins (the Docker image and CI set it). Otherwise a per-user cache
+    folder. Not fastembed's default, the OS temp folder: Windows cleans it, and then the first
+    FAQ question silently downloads the model again (seen with the MCP server in Claude Desktop).
+    """
+    if ruta := os.environ.get("FASTEMBED_CACHE_PATH"):
+        return Path(ruta)
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    else:
+        base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    return base / "horalista" / "models"
 
 
 class Embedder(Protocol):
@@ -61,7 +79,7 @@ class EmbedderLocal:
             if self._modelo is None:
                 from fastembed import TextEmbedding
 
-                self._modelo = TextEmbedding(self._nombre)
+                self._modelo = TextEmbedding(self._nombre, cache_dir=str(directorio_modelos()))
             return self._modelo
 
     def _vectorizar(self, textos: Sequence[str]) -> list[list[float]]:
@@ -112,4 +130,4 @@ def crear_embedder(settings: "Settings") -> Embedder | None:
 
 if __name__ == "__main__":
     asyncio.run(EmbedderLocal().vectorizar(["precalentar"]))
-    print(f"Model ready: {MODELO_LOCAL}")
+    print(f"Model ready: {MODELO_LOCAL} in {directorio_modelos()}")

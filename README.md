@@ -159,9 +159,16 @@ Cancelling and rescheduling never run here: they become pending proposals in the
 Every call goes through the same validation and guardrails as the chat
 ([ADR 0010](docs/adr/0010-servidor-mcp.md)).
 
-The database must be running with the demo data (`docker compose up -d`). Then add this to
-Claude Desktop's `claude_desktop_config.json` (Settings → Developer → Edit Config) and restart
-it. Use the absolute path of your clone:
+The database must be running with the demo data (`docker compose up -d`). Download the FAQ
+embedding model once (~200 MB, kept in `%LOCALAPPDATA%\horalista\models` on Windows or
+`~/.cache/horalista/models` elsewhere), so the first FAQ question does not wait for it:
+
+```bash
+cd apps/api && uv run python -m horalista.conocimiento.embeddings
+```
+
+Then add this to Claude Desktop's `claude_desktop_config.json` (Settings → Developer → Edit
+Config) and restart it. Use the absolute path of your clone:
 
 ```json
 {
@@ -200,7 +207,8 @@ Without a local Python, use the running API container instead:
 - *"Busca las reservas del +56900000001 y cancela la próxima"*. Then approve the proposal in
   `/admin` → Por aprobar.
 
-The first FAQ question takes a few seconds while the local embedding model loads.
+The first FAQ question takes a few seconds while the local embedding model loads (minutes if it
+was not downloaded first).
 
 **Without Claude Desktop:** check the server with the MCP Inspector:
 
