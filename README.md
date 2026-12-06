@@ -2,12 +2,33 @@
 
 [![CI](https://github.com/andrynho10/horalista/actions/workflows/ci.yml/badge.svg)](https://github.com/andrynho10/horalista/actions/workflows/ci.yml)
 
-> **Resumen (ES):** HoraLista es un asistente de reservas por chat para negocios de servicios
-> pequeños en Chile (barberías, kinesiología). Un agente con *tool calling* consulta
-> disponibilidad y reserva, reprograma o cancela. Las reglas del negocio y la seguridad viven en
-> el backend, no en el prompt. Incluye un panel para el negocio, búsqueda en sus documentos
-> (RAG con pgvector), 41 evals en CI y un servidor MCP. Es un **proyecto de portafolio**: todos
-> los negocios, personas y teléfonos son **ficticios**.
+## En español
+
+**HoraLista** es un asistente de reservas por chat para negocios de servicios pequeños en Chile,
+como barberías o centros de kinesiología. El cliente escribe como en WhatsApp («¿tienen hora el
+jueves en la tarde?») y un agente con IA consulta la disponibilidad real, muestra un resumen con
+el precio y reserva solo cuando el cliente confirma.
+
+**Pruébalo:** entra al chat de la [Barbería Don Pepe](https://horalista-six.vercel.app/chat/barberia-don-pepe)
+y pide una hora. El panel del negocio está en [/admin](https://horalista-six.vercel.app/admin)
+(usuario `donpepe`, clave `demo1234`). Si la demo estuvo inactiva, el primer mensaje puede tardar
+cerca de un minuto.
+
+**Qué muestra el proyecto:**
+- Un agente con *tool calling* escrito sin frameworks, detrás de una interfaz que admite Claude,
+  OpenAI u Ollama.
+- Reglas que el modelo no puede saltarse, porque viven en el backend y no en el prompt: sin
+  dobles reservas, sin reservar sin confirmación y sin ver datos de otros clientes.
+- Cancelaciones de último minuto que no se ejecutan solas: quedan para que el negocio las apruebe.
+- Respuestas sobre las políticas del negocio a partir de sus documentos (RAG), o «no lo sé» si
+  la respuesta no está ahí.
+- 41 evaluaciones automáticas del agente en cada cambio, incluidos intentos de *prompt injection*.
+- Un servidor MCP para que el personal del negocio opere la agenda desde Claude Desktop.
+- Python/FastAPI, Next.js/TypeScript, PostgreSQL, Docker, CI/CD y despliegue en Vercel, Render y
+  Neon.
+
+Es un **proyecto de portafolio**: todos los negocios, personas y teléfonos son **ficticios**. La
+documentación técnica, desde aquí, está en inglés.
 
 ## The problem
 
